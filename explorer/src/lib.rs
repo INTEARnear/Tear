@@ -12,7 +12,6 @@ use rand::Rng;
 use serde::Deserialize;
 use tearbot_common::{
     bot_commands::MessageCommand,
-    intear_events::events::transactions::tx_transaction::TxTransactionEvent,
     near_primitives::{
         action::{Action, delegate::VersionedDelegateActionPayload},
         hash::CryptoHash,
@@ -36,6 +35,7 @@ use tearbot_common::{
         apis::search_token,
         explorers::format_tx_explorer_links,
         format_duration,
+        intear_api::{INTEAR_API_URL, Table},
         requests::get_cached_30s,
         rpc::{archive_rpc, get_block_timestamp, rpc, view_account_cached_30s},
         tokens::{
@@ -48,14 +48,9 @@ use tearbot_common::{
 
 pub struct ExplorerModule;
 
+/// A swap from Intear API `/trades` (requested without liquidity changes)
 #[derive(Debug, Deserialize)]
-struct TradesResponse {
-    trades: Vec<PricesApiTrade>,
-}
-
-/// A swap from `prices.intear.tech/trades` (requested without liquidity changes).
-#[derive(Debug, Deserialize)]
-struct PricesApiTrade {
+struct ApiTrade {
     trader: AccountId,
     height: BlockHeight,
     transaction_id: CryptoHash,
@@ -72,7 +67,19 @@ struct Swap {
     balance_changes: BTreeMap<AccountId, i128>,
 }
 
-impl PricesApiTrade {
+impl ApiTrade {
+    const FIELDS: &str = "trader,height,transaction_id,token_in,amount_in,token_out,amount_out";
+
+    /// The latest trades matching `filter`, a query string like `trader=alice.near`
+    async fn get_latest(filter: &str) -> Result<Vec<Self>> {
+        Ok(get_cached_30s::<Table>(&format!(
+            "{INTEAR_API_URL}/trades?{filter}&fields={}",
+            Self::FIELDS
+        ))
+        .await?
+        .into_objects()?)
+    }
+
     fn into_swap(self) -> Option<Swap> {
         let amount_in = self.amount_in.parse::<i128>().ok()?;
         let amount_out = self.amount_out.parse::<i128>().ok()?;
@@ -177,15 +184,10 @@ impl ExplorerModule {
         _bot: &BotData,
         account_id: AccountId,
     ) -> Vec<InlineQueryResult> {
-        if let Ok(response) = get_cached_30s::<TradesResponse>(&format!(
-            "https://prices.intear.tech/trades?trader={account_id}"
-        ))
-        .await
-        {
-            let futures = response
-                .trades
+        if let Ok(trades) = ApiTrade::get_latest(&format!("trader={account_id}")).await {
+            let futures = trades
                 .into_iter()
-                .filter_map(PricesApiTrade::into_swap)
+                .filter_map(ApiTrade::into_swap)
                 .map(|trade| {
                     let account_id = account_id.clone();
                     async move {
@@ -409,15 +411,10 @@ Tx: {tx_links}
         _bot: &BotData,
         account_id: AccountId,
     ) -> Vec<InlineQueryResult> {
-        if let Ok(response) = get_cached_30s::<TradesResponse>(&format!(
-            "https://prices.intear.tech/trades?token={account_id}"
-        ))
-        .await
-        {
-            let futures = response
-                .trades
+        if let Ok(trades) = ApiTrade::get_latest(&format!("token={account_id}")).await {
+            let futures = trades
                 .into_iter()
-                .filter_map(PricesApiTrade::into_swap)
+                .filter_map(ApiTrade::into_swap)
                 .map(|trade| {
                     let account_id = account_id.clone();
                     async move {
@@ -643,14 +640,18 @@ Tx: {tx_links}
         bot: &BotData,
         account_id: AccountId,
     ) -> Vec<InlineQueryResult> {
-        if let Ok(response) = get_cached_30s::<Vec<TxTransactionEvent>>(&format!(
-            "https://events-v3.intear.tech/v3/tx_transaction/by_signer_newest?signer_id={account_id}"
+        #[derive(Debug, Deserialize)]
+        struct Transaction {
+            transaction_id: CryptoHash,
+        }
+        if let Ok(transactions) = get_cached_30s::<Table>(&format!(
+            "{INTEAR_API_URL}/transfers?kind=transaction&sender={account_id}&fields=transaction_id&limit=10"
         ))
         .await
+        .and_then(|transactions| Ok(transactions.into_objects::<Transaction>()?))
         {
-            let futures = response
+            let futures = transactions
                 .into_iter()
-                .take(10)
                 .map(|tx| self.try_get_tx(bot, tx.transaction_id));
 
             let results = join_all(futures).await;
@@ -1006,7 +1007,7 @@ Tx: {tx_links}
     ) -> Vec<InlineQueryResult> {
         if let Ok(account_info) = view_account_cached_30s(account_id.clone()).await {
             let near_balance = account_info.amount;
-            let spamlist = bot.xeon().get_spamlist().await.clone();
+            let spamlist = bot.xeon().get_spamlist().await;
             let tokens = get_all_fts_owned(&account_id).await;
             let tokens = {
                 let mut tokens_with_price = Vec::new();
@@ -1089,13 +1090,14 @@ Tokens:
         struct Entry {
             account_id: AccountId,
         }
-        if let Ok(accounts) = get_cached_30s::<Vec<Entry>>(&format!(
-            "https://events-v3.intear.tech/v3/tx_receipt/accounts_by_prefix?prefix={query}"
+        if let Ok(accounts) = get_cached_30s::<Table>(&format!(
+            "{INTEAR_API_URL}/accounts/search?prefix={query}&limit=3"
         ))
         .await
+        .and_then(|accounts| Ok(accounts.into_objects::<Entry>()?))
         {
             let mut futures = Vec::new();
-            for Entry { account_id } in accounts.into_iter().take(3) {
+            for Entry { account_id } in accounts {
                 if account_id == query {
                     // already included in try_get_account
                     continue;

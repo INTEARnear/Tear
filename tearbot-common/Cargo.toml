@@ -31,28 +31,22 @@ teloxide = { workspace = true, features = [
 tokio = { workspace = true, features = ["sync", "time"] }
 tokio-stream = { workspace = true }
 near-primitives = { workspace = true }
-inindexer = { workspace = true }
-redis = { workspace = true, features = [
-    "tokio-rustls-comp",
-    "connection-manager",
-], optional = true }
-inevents-redis-old = { git = "https://github.com/INTEARnear/inevents", rev = "81226476284317b4945f3470265b05a58b033633", package = "inevents-redis", optional = true }
-inevents-redis = { git = "https://github.com/INTEARnear/inevents", optional = true }
-nft-indexer = { git = "https://github.com/INTEARnear/nft-indexer", optional = true }
-ft-indexer = { git = "https://github.com/INTEARnear/ft-indexer", optional = true }
-potlock-indexer = { git = "https://github.com/INTEARnear/potlock-indexer", optional = true }
-trade-indexer = { git = "https://github.com/INTEARnear/trade-indexer", optional = true }
-new-token-indexer = { git = "https://github.com/INTEARnear/new-token-indexer", optional = true }
-socialdb-indexer = { git = "https://github.com/INTEARnear/socialdb-indexer", optional = true }
-log-indexer = { git = "https://github.com/INTEARnear/log-indexer", optional = true }
-tx-indexer = { git = "https://github.com/INTEARnear/tx-indexer", optional = true }
-near-min-api = { git = "https://github.com/INTEARnear/wallet", optional = true }
+inindexer = { workspace = true, features = ["teardata", "redb"] }
+nft-indexer = { git = "https://github.com/INTEARnear/nft-indexer" }
+ft-indexer = { git = "https://github.com/INTEARnear/ft-indexer" }
+potlock-indexer = { git = "https://github.com/INTEARnear/potlock-indexer" }
+trade-indexer = { git = "https://github.com/INTEARnear/trade-indexer" }
+new-token-indexer = { git = "https://github.com/INTEARnear/new-token-indexer" }
+socialdb-indexer = { git = "https://github.com/INTEARnear/socialdb-indexer" }
+log-indexer = { git = "https://github.com/INTEARnear/log-indexer" }
+tx-indexer = { git = "https://github.com/INTEARnear/tx-indexer" }
+near-min-api = { git = "https://github.com/INTEARnear/wallet" }
 intear-events = { workspace = true }
 futures-util = { workspace = true }
 semver = { workspace = true, optional = true }
 tokio-tungstenite = { version = "0.23.1", features = [
     "rustls-tls-native-roots",
-], optional = true }
+] }
 serde_with = { workspace = true }
 bigdecimal = { workspace = true }
 near-api = { workspace = true }
@@ -63,22 +57,6 @@ near-jsonrpc-primitives = { workspace = true }
 near-crypto = { workspace = true }
 
 [features]
-redis-events = ["redis", "inevents-redis", "inevents-redis-old"]
-websocket-events = ["tokio-tungstenite"]
-inindexer-events = [
-    "inindexer/teardata",
-    "inindexer/redb",
-    "nft-indexer",
-    "ft-indexer",
-    "potlock-indexer",
-    "trade-indexer",
-    "new-token-indexer",
-    "socialdb-indexer",
-    "log-indexer",
-    "tx-indexer",
-    "near-min-api",
-    "tokio-tungstenite",
-]
 contract-logs-module = ["semver"]
 ft-buybot-module = []
 new-liquidity-pools-module = []

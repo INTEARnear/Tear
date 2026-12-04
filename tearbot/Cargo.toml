@@ -57,7 +57,6 @@ tear = [
     "utilities-module",
     "ai-moderator-module",
     "ai-moderator/near",
-    "websocket-events",
     "burrow-liquidations-module",
     "house-of-stake-module",
     "price-commands-module",
@@ -79,7 +78,6 @@ xeon = [
     "utilities-module",
     "ai-moderator-module",
     "ai-moderator/near",
-    "inindexer-events",
     "configure-channels",
     "burrow-liquidations-module",
     "house-of-stake-module",
@@ -100,9 +98,6 @@ int = [
 all-group-features-need-admin = []
 configure-channels = []
 
-redis-events = ["tearbot-common/redis-events"]
-websocket-events = ["tearbot-common/websocket-events"]
-inindexer-events = ["tearbot-common/inindexer-events"]
 contract-logs-module = ["tearbot-common/contract-logs-module", "contract-logs"]
 ft-buybot-module = ["tearbot-common/ft-buybot-module", "ft-buybot"]
 new-liquidity-pools-module = [

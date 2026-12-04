@@ -4,6 +4,7 @@ pub mod apis;
 pub mod chat;
 pub mod cosmetics;
 pub mod explorers;
+pub mod intear_api;
 pub mod markdownv2;
 pub mod nep297_events;
 pub mod requests;

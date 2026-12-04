@@ -25,6 +25,7 @@ use near_primitives::{
 use near_token::NearToken;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "trading-bot-module")]
 use solana_sdk::pubkey::Pubkey;
 #[cfg(feature = "trading-bot-module")]
 use solana_sdk::signature::Keypair as SolanaKeypair;
@@ -1889,6 +1890,8 @@ pub enum PoolId {
     RefDcl(AccountId, AccountId, u64),
     /// Pool ID
     IntearPlach(u32),
+    /// Pool ID
+    IntearQoq(u32),
 }
 
 impl PoolId {
@@ -1900,6 +1903,7 @@ impl PoolId {
                 format!("https://app.rhea.finance/poolV2/{token1}%3C%3E{token2}@{fee}")
             }
             PoolId::IntearPlach(id) => format!("https://dex.intea.rs/pool?id=PLACH-{id}"),
+            PoolId::IntearQoq(id) => format!("https://dex.intea.rs/pool?id=QOQ-{id}"),
         }
     }
 
@@ -1912,6 +1916,7 @@ impl PoolId {
                 fee = *fee as f64 / 10000.0
             ),
             PoolId::IntearPlach(id) => format!("Intear Plach #{id}"),
+            PoolId::IntearQoq(id) => format!("Intear Qoq #{id}"),
         }
     }
 
@@ -1921,6 +1926,7 @@ impl PoolId {
             PoolId::Aidols(_) => Exchange::Aidols,
             PoolId::RefDcl(_, _, _) => Exchange::RefDcl,
             PoolId::IntearPlach(_) => Exchange::IntearPlach,
+            PoolId::IntearQoq(_) => Exchange::IntearQoq,
         }
     }
 }
@@ -1977,6 +1983,15 @@ impl FromStr for PoolId {
                     ));
                 }
             }
+            "INTEARQOQ" => {
+                if let Ok(id) = exchange_pool_id.parse::<u32>() {
+                    PoolId::IntearQoq(id)
+                } else {
+                    return Err(anyhow::anyhow!(
+                        "Invalid Intear Qoq pool id: {exchange_pool_id}"
+                    ));
+                }
+            }
             _ => {
                 return Err(anyhow::anyhow!("Unknown exchange: {exchange_id}"));
             }
@@ -1994,6 +2009,7 @@ impl Display for PoolId {
                 write!(f, "REFDCL-{token1}|{token2}|{fee}")
             }
             PoolId::IntearPlach(id) => write!(f, "INTEARPLACH-{id}"),
+            PoolId::IntearQoq(id) => write!(f, "INTEARQOQ-{id}"),
         }
     }
 }
@@ -2004,6 +2020,7 @@ pub enum Exchange {
     Aidols,
     RefDcl,
     IntearPlach,
+    IntearQoq,
 }
 
 impl Exchange {
@@ -2013,6 +2030,7 @@ impl Exchange {
             Exchange::Aidols => "AIdols",
             Exchange::RefDcl => "Rhea DCL",
             Exchange::IntearPlach => "Intear Plach",
+            Exchange::IntearQoq => "Intear Qoq",
         }
     }
 }
@@ -2395,6 +2413,7 @@ impl BuyButtonAmount {
 #[derive(Debug)]
 pub struct SerializableKeypair(pub SolanaKeypair);
 
+#[cfg(feature = "trading-bot-module")]
 impl Deref for SerializableKeypair {
     type Target = SolanaKeypair;
 
@@ -2403,6 +2422,7 @@ impl Deref for SerializableKeypair {
     }
 }
 
+#[cfg(feature = "trading-bot-module")]
 impl Serialize for SerializableKeypair {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -2412,6 +2432,7 @@ impl Serialize for SerializableKeypair {
     }
 }
 
+#[cfg(feature = "trading-bot-module")]
 impl<'de> Deserialize<'de> for SerializableKeypair {
     fn deserialize<D>(deserializer: D) -> Result<SerializableKeypair, D::Error>
     where
@@ -2424,6 +2445,7 @@ impl<'de> Deserialize<'de> for SerializableKeypair {
     }
 }
 
+#[cfg(feature = "trading-bot-module")]
 impl Clone for SerializableKeypair {
     fn clone(&self) -> Self {
         #[allow(deprecated)]
@@ -2431,20 +2453,24 @@ impl Clone for SerializableKeypair {
     }
 }
 
+#[cfg(feature = "trading-bot-module")]
 impl Eq for SerializableKeypair {}
 
+#[cfg(feature = "trading-bot-module")]
 impl PartialEq for SerializableKeypair {
     fn eq(&self, other: &Self) -> bool {
         self.0.to_bytes() == other.0.to_bytes()
     }
 }
 
+#[cfg(feature = "trading-bot-module")]
 impl Hash for SerializableKeypair {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.0.to_bytes().hash(state);
     }
 }
 
+#[cfg(feature = "trading-bot-module")]
 impl From<SolanaKeypair> for SerializableKeypair {
     fn from(keypair: SolanaKeypair) -> Self {
         SerializableKeypair(keypair)

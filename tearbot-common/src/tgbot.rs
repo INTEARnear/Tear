@@ -75,8 +75,14 @@ pub type TgBot = CacheMe<Throttle<Bot>>;
 pub const DONT_CARE: &str = "dontcare";
 pub const BASE_REFERRAL_SHARE: f64 = 0.25;
 pub const TEAR_STAKING_CONTRACT_ID: &str = "stakeyourtears.intear.near";
-pub const TEAR_STAKE_REFERRAL_SHARES: [(FtBalance, f64); 3] =
-    [(100_000, 0.8), (10_000, 0.6), (1_000, 0.4)];
+pub const TEAR_STAKE_REFERRAL_SHARES: [(FtBalance, f64); 6] = [
+    (1_000_000, 0.99),
+    (500_000, 0.9),
+    (150_000, 0.8),
+    (50_000, 0.6),
+    (15_000, 0.5),
+    (5_000, 0.4),
+];
 pub const STARS_PER_USD: u32 = 75;
 pub const NOTIFICATION_LIMIT_5M: usize = 20;
 pub const NOTIFICATION_LIMIT_1H: usize = 150;

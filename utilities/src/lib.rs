@@ -349,6 +349,9 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                             PoolId::IntearPlach(id) => {
                                 format!("[Intear Plach](https://dex.intea.rs/pool?id=PLACH-{id})")
                             }
+                            PoolId::IntearQoq(id) => {
+                                format!("[Intear Qoq](https://dex.intea.rs/pool?id=QOQ-{id})")
+                            }
                         }
                     } else {
                         "No chart available".to_string()
@@ -604,7 +607,6 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                         markdown::escape(&format_tokens(balance, &token_id, Some(&xeon)).await),
                     ));
                 }
-                drop(spamlist);
 
                 let message = format!(
                     "

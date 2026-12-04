@@ -1,6 +1,8 @@
 use std::any::{Any, TypeId};
+use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
+use std::time::Duration;
 use std::{collections::HashMap, sync::Arc};
 
 use crate::bot_commands::PoolId;
@@ -9,7 +11,10 @@ use crate::{
     bot_commands::{MessageCommand, PaymentReference},
     indexer_events::IndexerEventHandler,
     tgbot::{BotData, MustAnswerCallbackQuery, TgCallbackContext},
-    utils::{requests::get_not_cached, tokens::WRAP_NEAR},
+    utils::{
+        intear_api::{ApiError, INTEAR_API_WEBSOCKET_URL, Table},
+        tokens::WRAP_NEAR,
+    },
 };
 
 use crate::near_utils::{FtBalance, dec_format};
@@ -19,14 +24,16 @@ use dashmap::{
     DashMap,
     mapref::{multiple::RefMulti, one::Ref},
 };
-use futures_util::FutureExt;
+use futures_util::{FutureExt, SinkExt, StreamExt};
 use mongodb::Database;
-use near_primitives::types::AccountId;
+use near_primitives::types::{AccountId, BlockHeight};
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_with::DisplayFromStr;
 use teloxide::prelude::{ChatId, Message, UserId};
 use teloxide::types::{InlineQuery, InlineQueryResult};
 use tokio::sync::{RwLock, RwLockReadGuard};
+use tokio_tungstenite::tungstenite::Message as WebSocketMessage;
 
 pub struct Xeon {
     state: Arc<XeonState>,
@@ -65,7 +72,6 @@ pub struct XeonState {
     indexer_event_handlers: RwLock<Vec<Arc<dyn IndexerEventHandler>>>,
     db: Database,
     prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>,
-    spamlist: Arc<RwLock<Vec<AccountId>>>,
     resource_providers: RwLock<
         HashMap<
             TypeId,
@@ -107,18 +113,32 @@ pub struct TokenInfo {
     pub price_usd_hardcoded: f64,
     #[serde_as(as = "Option<DisplayFromStr>")]
     pub main_pool: Option<PoolId>,
+    #[serde(flatten)]
     pub metadata: TokenPartialMetadata,
     #[serde(with = "dec_format")]
     pub total_supply: FtBalance,
     #[serde(with = "dec_format")]
     pub circulating_supply: FtBalance,
-    #[serde(with = "dec_format")]
-    pub circulating_supply_excluding_team: FtBalance,
     pub reputation: TokenScore,
-    pub socials: HashMap<String, String>,
-    pub slug: Vec<String>,
     pub volume_usd_24h: f64,
     pub liquidity_usd: f64,
+}
+
+impl TokenInfo {
+    /// The Intear API token fields to ask for, `account_id` always comes along
+    pub const FIELDS: [&str; 11] = [
+        "price_usd_raw",
+        "price_usd_hardcoded",
+        "main_pool",
+        "name",
+        "symbol",
+        "decimals",
+        "total_supply",
+        "circulating_supply",
+        "reputation",
+        "volume_usd_24h",
+        "liquidity_usd",
+    ];
 }
 
 #[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -139,54 +159,13 @@ pub struct TokenPartialMetadata {
 impl XeonState {
     pub async fn new(db: Database) -> Self {
         let prices = Arc::new(RwLock::new(HashMap::new()));
-        let prices_clone = Arc::clone(&prices);
-        let spamlist = Arc::new(RwLock::new(Vec::new()));
-        let spamlist_clone = Arc::clone(&spamlist);
-        tokio::spawn(async move {
-            loop {
-                if let Ok(mut new_prices) = get_not_cached::<HashMap<AccountId, TokenInfo>>(
-                    "https://prices.intear.tech/tokens",
-                )
-                .await
-                {
-                    if !new_prices.is_empty() {
-                        new_prices.insert(
-                            "near".parse().unwrap(),
-                            new_prices
-                                .get(&WRAP_NEAR.parse::<AccountId>().unwrap())
-                                .cloned()
-                                .unwrap(),
-                        );
-                        *prices_clone.write().await = new_prices;
-                    }
-                } else {
-                    log::warn!("Failed to get prices")
-                }
-                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-            }
-        });
-        tokio::spawn(async move {
-            loop {
-                if let Ok(new_spamlist) =
-                    get_not_cached::<Vec<AccountId>>("https://prices.intear.tech/token-spam-list")
-                        .await
-                {
-                    if !new_spamlist.is_empty() {
-                        *spamlist_clone.write().await = new_spamlist;
-                    }
-                } else {
-                    log::warn!("Failed to get token spamlist")
-                }
-                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
-            }
-        });
+        tokio::spawn(follow_tokens(Arc::clone(&prices)));
         Self {
             bots: DashMap::new(),
             bot_modules: RwLock::new(Vec::new()),
             indexer_event_handlers: RwLock::new(Vec::new()),
             db,
             prices,
-            spamlist,
             resource_providers: RwLock::new(HashMap::new()),
         }
     }
@@ -269,8 +248,14 @@ impl XeonState {
         self.prices.read().await.values().cloned().collect()
     }
 
-    pub async fn get_spamlist<'a>(&'a self) -> RwLockReadGuard<'a, Vec<AccountId>> {
-        self.spamlist.read().await
+    pub async fn get_spamlist(&self) -> HashSet<AccountId> {
+        self.prices
+            .read()
+            .await
+            .values()
+            .filter(|info| info.reputation == TokenScore::Spam)
+            .map(|info| info.account_id.clone())
+            .collect()
     }
 
     pub async fn provide_resource<R: Resource>(
@@ -303,6 +288,200 @@ impl XeonState {
         }
         result
     }
+}
+
+/// Keeps `prices` up to date with every token, from a `tokens.subscribe` of the Intear API
+async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum ServerMessage {
+        Hello {
+            #[allow(dead_code)]
+            hello: IgnoredAny,
+        },
+        Idle {
+            #[allow(dead_code)]
+            idle: IgnoredAny,
+        },
+        Error {
+            error: ApiError,
+        },
+        SubscriptionEnded {
+            end: ApiError,
+        },
+        Subscribed {
+            result: SubscriptionResult,
+        },
+        Push(TokenChanges),
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum SubscriptionResult {
+        /// Every token, as a fresh subscription, or when the server couldn't resume
+        Snapshot {
+            height: BlockHeight,
+            #[serde(flatten)]
+            tokens: Table,
+        },
+        Resumed(TokenChanges),
+    }
+
+    #[derive(Deserialize)]
+    struct TokenChanges {
+        height: BlockHeight,
+        /// The fields that changed, every field for a token that wasn't there before
+        #[serde(default)]
+        set: HashMap<AccountId, serde_json::Map<String, serde_json::Value>>,
+        #[serde(default)]
+        left: Vec<AccountId>,
+    }
+
+    // The server sends `idle` after 15 seconds with nothing else, so a longer silence means that
+    // the connection is dead
+    const SILENCE_TIMEOUT: Duration = Duration::from_secs(45);
+    const RECONNECT_DELAY: Duration = Duration::from_secs(5);
+
+    let near: AccountId = "near".parse().unwrap();
+    let wrap_near: AccountId = WRAP_NEAR.parse().unwrap();
+    // What the server sent of each token, to apply the changed fields of a push to
+    let mut fields: HashMap<AccountId, serde_json::Map<String, serde_json::Value>> = HashMap::new();
+    let mut last_height: Option<BlockHeight> = None;
+    loop {
+        let mut stream = match tokio_tungstenite::connect_async(INTEAR_API_WEBSOCKET_URL).await {
+            Ok((stream, _)) => stream,
+            Err(err) => {
+                log::warn!("Failed to connect to Intear API: {err}");
+                tokio::time::sleep(RECONNECT_DELAY).await;
+                continue;
+            }
+        };
+        loop {
+            let message = match tokio::time::timeout(SILENCE_TIMEOUT, stream.next()).await {
+                Ok(Some(Ok(message))) => message,
+                Ok(Some(Err(err))) => {
+                    log::warn!("Intear API connection failed: {err}");
+                    break;
+                }
+                Ok(None) => {
+                    log::warn!("Intear API connection closed");
+                    break;
+                }
+                Err(_) => {
+                    log::warn!("Intear API sent nothing for {SILENCE_TIMEOUT:?}");
+                    break;
+                }
+            };
+            let text = match message {
+                WebSocketMessage::Text(text) => text,
+                WebSocketMessage::Close(frame) => {
+                    log::warn!("Intear API is closing the connection: {frame:?}");
+                    continue;
+                }
+                // Pings are answered by tungstenite, and the server doesn't send binary messages
+                WebSocketMessage::Ping(_)
+                | WebSocketMessage::Pong(_)
+                | WebSocketMessage::Binary(_) => continue,
+                WebSocketMessage::Frame(_) => unreachable!(),
+            };
+            let changes =
+                match serde_json::from_str(&text).expect("Failed to parse Intear API message") {
+                    ServerMessage::Hello { .. } => {
+                        let mut params = serde_json::json!({
+                            "fields": TokenInfo::FIELDS,
+                            // Only used as filters, while they change with every swap and NEAR price
+                            "min_change": { "volume_usd_24h": "1%", "liquidity_usd": "1%" },
+                        });
+                        if let Some(height) = last_height {
+                            params["resume_from"] = height.into();
+                        }
+                        let request = serde_json::json!({
+                            "id": 1,
+                            "method": "tokens.subscribe",
+                            "params": params,
+                        });
+                        if let Err(err) = stream
+                            .send(WebSocketMessage::Text(request.to_string()))
+                            .await
+                        {
+                            log::warn!("Failed to subscribe to Intear API tokens: {err}");
+                            break;
+                        }
+                        continue;
+                    }
+                    ServerMessage::Idle { .. } => continue,
+                    ServerMessage::Error { error } => panic!(
+                        "Intear API refused token subscription: {}: {}",
+                        error.code, error.message
+                    ),
+                    ServerMessage::SubscriptionEnded { end } => {
+                        log::warn!(
+                            "Intear API ended token subscription: {}: {}",
+                            end.code,
+                            end.message
+                        );
+                        break;
+                    }
+                    ServerMessage::Subscribed {
+                        result: SubscriptionResult::Snapshot { height, tokens },
+                    } => {
+                        fields = tokens
+                            .into_objects::<serde_json::Map<String, serde_json::Value>>()
+                            .expect("Failed to parse Intear API tokens")
+                            .into_iter()
+                            .map(|token| {
+                                let account_id = token["account_id"]
+                                    .as_str()
+                                    .and_then(|account_id| account_id.parse().ok())
+                                    .expect("Intear API sent a token without an account_id");
+                                (account_id, token)
+                            })
+                            .collect();
+                        let mut new_prices = fields
+                            .iter()
+                            .map(|(account_id, token)| {
+                                (account_id.clone(), parse_token_info(token.clone()))
+                            })
+                            .collect::<HashMap<_, _>>();
+                        let wrap_near_info = new_prices[&wrap_near].clone();
+                        new_prices.insert(near.clone(), wrap_near_info);
+                        *prices.write().await = new_prices;
+                        last_height = Some(height);
+                        continue;
+                    }
+                    ServerMessage::Subscribed {
+                        result: SubscriptionResult::Resumed(changes),
+                    } => changes,
+                    ServerMessage::Push(changes) => changes,
+                };
+            let mut prices = prices.write().await;
+            for (account_id, changed_fields) in changes.set {
+                let token = fields.entry(account_id.clone()).or_insert_with(|| {
+                    serde_json::Map::from_iter([(
+                        "account_id".to_string(),
+                        account_id.to_string().into(),
+                    )])
+                });
+                token.extend(changed_fields);
+                let info = parse_token_info(token.clone());
+                if account_id == wrap_near {
+                    prices.insert(near.clone(), info.clone());
+                }
+                prices.insert(account_id, info);
+            }
+            for account_id in changes.left {
+                fields.remove(&account_id);
+                prices.remove(&account_id);
+            }
+            last_height = Some(changes.height);
+        }
+        tokio::time::sleep(RECONNECT_DELAY).await;
+    }
+}
+
+fn parse_token_info(fields: serde_json::Map<String, serde_json::Value>) -> TokenInfo {
+    serde_json::from_value(serde_json::Value::Object(fields))
+        .expect("Failed to parse Intear API token")
 }
 
 pub trait Resource: 'static {

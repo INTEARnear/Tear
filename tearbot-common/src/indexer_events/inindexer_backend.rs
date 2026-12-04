@@ -40,13 +40,17 @@ use tokio::sync::mpsc::Sender;
 use tokio_tungstenite::tungstenite::Message;
 
 use super::IndexerEvent;
-use crate::utils::{requests::get_reqwest_client, rpc::RPC_URLS};
+use crate::utils::{
+    intear_api::{ApiError, INTEAR_API_WEBSOCKET_URL},
+    requests::get_reqwest_client,
+    rpc::RPC_URLS,
+};
 
 const MAINNET_TEARDATA_URL: &str = "https://mainnet-teardata.intea.rs";
-const INTEAR_API_WEBSOCKET_URL: &str = "wss://api.intea.rs/ws";
+const TESTNET_TEARDATA_URL: &str = "https://testnet-teardata.intea.rs";
 
 /// Runs the indexers of [all-indexers](https://github.com/INTEARnear/all-indexers) in this
-/// process, sending their events to `tx` instead of Redis
+/// process, sending their events to `tx`
 pub async fn start_indexers(tx: Sender<IndexerEvent>) {
     let rpc_urls = std::env::var("RPC_URL")
         .map(|urls| urls.split(',').map(str::to_string).collect::<Vec<_>>())
@@ -84,6 +88,19 @@ pub async fn start_indexers(tx: Sender<IndexerEvent>) {
         )
         .await
         .expect("Mainnet indexer failed");
+    });
+
+    let mut testnet_indexer = log_indexer::LogIndexer(TestnetEventSender(tx.clone()));
+    let testnet_options =
+        indexer_options(TESTNET_TEARDATA_URL, "testnet-transaction-trees.redb").await;
+    tokio::spawn(async move {
+        run_indexer(
+            &mut testnet_indexer,
+            TeardataProvider::testnet(),
+            testnet_options,
+        )
+        .await
+        .expect("Testnet indexer failed");
     });
     tokio::spawn(stream_prices(tx));
 }
@@ -138,12 +155,6 @@ async fn stream_prices(tx: Sender<IndexerEvent>) {
             result: PriceChanges,
         },
         Push(PriceChanges),
-    }
-
-    #[derive(Deserialize)]
-    struct ApiError {
-        code: String,
-        message: String,
     }
 
     #[derive(Deserialize)]
@@ -699,6 +710,27 @@ impl log_indexer::LogEventHandler for MainnetEventSender {
     async fn handle_nep297(&mut self, event: LogNep297Event) {
         self.0
             .send(IndexerEvent::LogNep297(event))
+            .await
+            .expect("Failed to send event");
+    }
+
+    async fn flush_events(&mut self, _block_height: BlockHeight) {}
+}
+
+struct TestnetEventSender(Sender<IndexerEvent>);
+
+#[async_trait]
+impl log_indexer::LogEventHandler for TestnetEventSender {
+    async fn handle_text(&mut self, event: LogTextEvent) {
+        self.0
+            .send(IndexerEvent::TestnetLogText(event))
+            .await
+            .expect("Failed to send event");
+    }
+
+    async fn handle_nep297(&mut self, event: LogNep297Event) {
+        self.0
+            .send(IndexerEvent::TestnetLogNep297(event))
             .await
             .expect("Failed to send event");
     }

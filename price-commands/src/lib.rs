@@ -1,4 +1,3 @@
-use core::f64;
 use std::time::Duration;
 use std::{collections::HashMap, sync::Arc};
 
@@ -11,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use tearbot_common::teloxide::prelude::Requester;
 use tearbot_common::tgbot::{Attachment, NotificationDestination};
 use tearbot_common::utils::apis::search_token;
+use tearbot_common::utils::intear_api::INTEAR_API_URL;
 use tearbot_common::utils::requests::get_reqwest_client;
 use tearbot_common::utils::tokens::{format_price_change, format_usd_amount, get_ft_metadata};
 use tearbot_common::{
@@ -1062,42 +1062,57 @@ fn default_enable() -> bool {
     true
 }
 
-async fn get_price_at(token_id: &AccountId, time: DateTime<Utc>) -> Result<f64, anyhow::Error> {
+/// The price of `token_id` at each of `times`
+async fn get_prices_at<const N: usize>(
+    token_id: &AccountId,
+    times: [DateTime<Utc>; N],
+) -> Result<[f64; N], anyhow::Error> {
     #[derive(Debug, Deserialize)]
     struct Response {
-        price_usd: BigDecimal,
+        /// `None` if the token doesn't exist
+        prices: Vec<Option<BigDecimal>>,
     }
 
-    let timestamp_millis = time.timestamp_millis();
-    let url = format!(
-        "https://prices.intear.tech/price_at_time?token={token_id}&timestamp_millis={timestamp_millis}"
-    );
+    let queries = times
+        .iter()
+        .map(|time| format!("{token_id}:{}", time.timestamp_millis()))
+        .collect::<Vec<_>>()
+        .join(",");
     let response = get_reqwest_client()
-        .get(url)
+        .get(format!("{INTEAR_API_URL}/prices/at?at={queries}"))
         .send()
         .await?
+        .error_for_status()?
         .json::<Response>()
         .await?;
-    let price = ToPrimitive::to_f64(&response.price_usd).ok_or_else(|| {
-        anyhow::anyhow!("Failed to convert price to f64: {:?}", response.price_usd)
-    })?;
-    Ok(price)
+    let prices = response
+        .prices
+        .into_iter()
+        .map(|price| {
+            let price = price.ok_or_else(|| anyhow::anyhow!("Token {token_id} doesn't exist"))?;
+            ToPrimitive::to_f64(&price)
+                .ok_or_else(|| anyhow::anyhow!("Failed to convert price to f64: {price:?}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    prices
+        .try_into()
+        .map_err(|prices| anyhow::anyhow!("Expected {N} prices, got {prices:?}"))
 }
 
 async fn get_price_message(token: AccountId, xeon: &XeonState) -> String {
     let price_now = xeon.get_price(&token).await;
-    let price_5m_ago = get_price_at(&token, Utc::now() - Duration::from_secs(60 * 5))
-        .await
-        .unwrap_or(f64::NAN);
-    let price_6h_ago = get_price_at(&token, Utc::now() - Duration::from_secs(60 * 60))
-        .await
-        .unwrap_or(f64::NAN);
-    let price_24h_ago = get_price_at(&token, Utc::now() - Duration::from_secs(60 * 60 * 24))
-        .await
-        .unwrap_or(f64::NAN);
-    let price_7d_ago = get_price_at(&token, Utc::now() - Duration::from_secs(60 * 60 * 24 * 7))
-        .await
-        .unwrap_or(f64::NAN);
+    let now = Utc::now();
+    let [price_5m_ago, price_6h_ago, price_24h_ago, price_7d_ago] = get_prices_at(
+        &token,
+        [
+            now - Duration::from_secs(60 * 5),
+            now - Duration::from_secs(60 * 60 * 6),
+            now - Duration::from_secs(60 * 60 * 24),
+            now - Duration::from_secs(60 * 60 * 24 * 7),
+        ],
+    )
+    .await
+    .unwrap_or([f64::NAN; 4]);
     let price_change_5m = (price_now - price_5m_ago) / price_5m_ago;
     let price_change_6h = (price_now - price_6h_ago) / price_6h_ago;
     let price_change_24h = (price_now - price_24h_ago) / price_24h_ago;

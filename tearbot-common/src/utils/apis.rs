@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use near_primitives::types::AccountId;
+use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use teloxide::{net::Download, prelude::Requester, types::PhotoSize};
 
@@ -16,6 +17,7 @@ use std::time::Duration;
 use cached::proc_macro::cached;
 
 use super::{
+    intear_api::{INTEAR_API_URL, Table},
     requests::{get_cached_1h, get_reqwest_client},
     rpc::view_cached_1h,
     tokens::{
@@ -75,7 +77,6 @@ pub struct PartialTokenInfo {
     pub metadata: TokenPartialMetadata,
     pub total_supply: FtBalance,
     pub circulating_supply: FtBalance,
-    pub circulating_supply_excluding_team: FtBalance,
     pub launched: bool,
     pub reputation: TokenScore,
 }
@@ -87,7 +88,6 @@ impl From<TokenInfo> for PartialTokenInfo {
             metadata: token.metadata,
             total_supply: token.total_supply,
             circulating_supply: token.circulating_supply,
-            circulating_supply_excluding_team: token.circulating_supply,
             launched: true,
             reputation: token.reputation,
         }
@@ -117,7 +117,6 @@ pub async fn search_token(
             },
             total_supply: meme.total_supply,
             circulating_supply: meme.total_supply,
-            circulating_supply_excluding_team: meme.total_supply,
             launched,
             reputation: TokenScore::Unknown,
         }]);
@@ -271,16 +270,20 @@ async fn get_search_results(
         Ok(vec![])
     } else {
         // Search by text query
-        Ok(get_cached_1h(&format!(
-            "https://prices.intear.tech/token-search?q={query}&n={results}"
-        ))
-        .await
-        .map(|tokens: Vec<TokenInfo>| {
-            tokens
-                .into_iter()
-                .map(PartialTokenInfo::from)
-                .collect::<Vec<_>>()
-        })?)
+        let url = Url::parse_with_params(
+            &format!("{INTEAR_API_URL}/tokens/search"),
+            [
+                ("q", query),
+                ("limit", &results.to_string()),
+                ("fields", &TokenInfo::FIELDS.join(",")),
+            ],
+        )?;
+        Ok(get_cached_1h::<Table>(url.as_str())
+            .await?
+            .into_objects::<TokenInfo>()?
+            .into_iter()
+            .map(PartialTokenInfo::from)
+            .collect())
     }
 }
 

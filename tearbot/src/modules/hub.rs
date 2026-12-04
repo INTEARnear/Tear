@@ -2569,7 +2569,7 @@ Your referrals: {}
 
 When your referral spends tokens in this bot, you will get {}% of it\\!
 
-NEW: Stake TEAR on dex\\.intea\\.rs/tear to increase it: 40% for 1,000 TEAR, 60% for 10,000, 80% for 100,000
+NEW: Stake TEAR on dex\\.intea\\.rs/tear to increase it: 40% for 5,000 TEAR, 50% for 15,000, 60% for 50,000, 80% for 150,000, 90% for 500,000, 99% for 1,000,000
 
 Your withdrawable balance: {}, connected account: {}
                 ",

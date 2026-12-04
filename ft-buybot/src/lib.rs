@@ -20,17 +20,19 @@ use tearbot_common::utils::chat::{
 };
 use tearbot_common::utils::cosmetics::{get_referrer_emoji, get_user_emoji};
 use tearbot_common::utils::explorers::{format_account_explorer_links, format_tx_explorer_links};
+use tearbot_common::utils::intear_api::{BalanceSource, get_user_balances};
 use tearbot_common::utils::nep297_events::MemeCookingEventKind;
 use tearbot_common::utils::requests::get_cached_1h;
-use tearbot_common::utils::rpc::{view_account_cached_1h, view_at, view_cached_1h};
+use tearbot_common::utils::rpc::{view_at, view_cached_1h};
 use tearbot_common::utils::store::PersistentCachedStore;
 use tearbot_common::utils::tokens::{
     FungibleTokenMetadata, MEME_COOKING_CONTRACT_ID, NEAR_DECIMALS, StringifiedBalance,
     USDT_DECIMALS, WRAP_NEAR, format_account_id, format_token_amount, format_usd_amount,
     get_ft_metadata, get_memecooking_finalized_info, get_memecooking_prelaunch_info,
 };
-use tearbot_common::xeon::{TokenInfo, TokenScore, XeonBotModule, XeonState};
+use tearbot_common::xeon::{TokenScore, XeonBotModule, XeonState};
 
+use cached::proc_macro::cached;
 use itertools::{FoldWhile, Itertools};
 use tearbot_common::intear_events::events::trade::trade_swap::TradeSwapEvent;
 use tearbot_common::mongodb::Database;
@@ -81,6 +83,7 @@ const NOT_MEMECOINS: &[&str] = &[
     "lst.rhealab.near",
     "xtoken.rhealab.near",
     "token.publicailab.near",
+    "qtc.omft.near",
 ];
 
 pub struct FtBuybotModule {
@@ -1373,7 +1376,7 @@ impl FtBuybotComponent {
                 ))
             ),
             FtBuybotComponent::WhaleAlert { threshold_usd } => {
-                if let Some(net_worth) = account_net_worth(trader).await {
+                if let Some(net_worth) = account_net_worth(trader.clone()).await {
                     if net_worth >= *threshold_usd {
                         format!(
                             "🐋 *Whale Alert:* Portfolio {}",
@@ -7131,32 +7134,16 @@ async fn was_holder_at(
     }
 }
 
-async fn account_net_worth(account_id: &AccountId) -> Option<f64> {
-    #[derive(Debug, Deserialize)]
-    struct FtBalanceWithToken {
-        #[serde(with = "dec_format")]
-        balance: FtBalance,
-        token: TokenInfo,
-    }
-    let user_tokens: Vec<FtBalanceWithToken> = get_cached_1h(&format!(
-        "https://prices.intear.tech/get-user-tokens?account_id={account_id}"
-    ))
-    .await
-    .ok()?;
-    let tokens_balance_usd: f64 = user_tokens
+#[cached(time = 3600, size = 1000, option = true)]
+async fn account_net_worth(account_id: AccountId) -> Option<f64> {
+    let balances = get_user_balances(&account_id, &[BalanceSource::Direct, BalanceSource::Native])
+        .await
+        .ok()?;
+    let balance_usd_raw: f64 = balances
         .iter()
         // only include liquid tokens
-        .filter(|t| t.token.volume_usd_24h > 5_000.0 && t.token.liquidity_usd > 5_000.0)
-        .map(|t| t.balance as f64 * t.token.price_usd_raw)
+        .filter(|b| b.token.volume_usd_24h > 5_000.0 && b.token.liquidity_usd > 5_000.0)
+        .map(|b| b.balance as f64 * b.token.price_usd_raw)
         .sum();
-    let near_balance = view_account_cached_1h(account_id.clone())
-        .await
-        .ok()?
-        .amount;
-    let Some(wrap_near) = user_tokens.iter().find(|t| t.token.account_id == WRAP_NEAR) else {
-        log::error!("No wrap.near found for {account_id}");
-        return None;
-    };
-    let near_balance_usd = near_balance as f64 * wrap_near.token.price_usd_raw;
-    Some((tokens_balance_usd + near_balance_usd) / 10f64.powi(USDT_DECIMALS as i32))
+    Some(balance_usd_raw / 10f64.powi(USDT_DECIMALS as i32))
 }
