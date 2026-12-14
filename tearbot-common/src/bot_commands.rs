@@ -637,6 +637,12 @@ pub enum TgCommand {
     #[cfg(feature = "trading-bot-module")]
     TradingBotRefresh,
     #[cfg(feature = "trading-bot-module")]
+    TradingBotWrapSlide {
+        slide: usize,
+    },
+    #[cfg(feature = "trading-bot-module")]
+    TradingBotWrapDone,
+    #[cfg(feature = "trading-bot-module")]
     TradingBotSettings,
     #[cfg(feature = "trading-bot-module")]
     TradingBotSettingsSlippage,

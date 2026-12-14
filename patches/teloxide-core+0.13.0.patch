@@ -19,6 +19,238 @@ index 77d70a6..9d86201 100644
  
  documentation = "https://docs.rs/teloxide-core/"
  readme = "README.md"
+diff --git a/schema.ron b/schema.ron
+index 1f92849..e0c5868 100644
+--- a/schema.ron
++++ b/schema.ron
+@@ -1103,6 +1103,126 @@ Schema(
+                 ),
+             ],
+         ),
++        Method(
++            names: ("sendLivePhoto", "SendLivePhoto", "send_live_photo"),
++            return_ty: RawTy("Message"),
++            doc: Doc(
++                md: "Use this method to send live photos. On success, the sent [Message] is returned.",
++                md_links: {"Message": "https://core.telegram.org/bots/api#message"},
++            ),
++            tg_doc: "https://core.telegram.org/bots/api#sendlivephoto",
++            tg_category: "Available methods",
++            params: [
++                Param(
++                    name: "business_connection_id",
++                    ty: Option(RawTy("BusinessConnectionId")),
++                    descr: Doc(md: "Unique identifier of the business connection on behalf of which the message will be sent"),
++                ),
++                Param(
++                    name: "chat_id",
++                    ty: RawTy("Recipient"),
++                    descr: Doc(md: "Unique identifier for the target chat or username of the target channel (in the format `@channelusername`)"),
++                ),
++                Param(
++                    name: "message_thread_id",
++                    ty: Option(RawTy("ThreadId")),
++                    descr: Doc(md: "Unique identifier for the target message thread (topic) of the forum; for forum supergroups only"),
++                ),
++                Param(
++                    name: "direct_messages_topic_id",
++                    ty: Option(RawTy("TopicId")),
++                    descr: Doc(md: "Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat"),
++                ),
++                Param(
++                    name: "live_photo",
++                    ty: RawTy("InputFile"),
++                    descr: Doc(
++                        md: "Live photo video to send. The video must be no longer than 10 seconds and must not exceed 10 MB in size. Pass a file_id as FileId to send a video that exists on the Telegram servers (recommended) or upload a new video using multipart/form-data. Sending live photos by a URL is currently unsupported. [More info on Sending Files »]",
++                        md_links: {"More info on Sending Files »": "https://core.telegram.org/bots/api#sending-files"},
++                    ),
++                ),
++                Param(
++                    name: "photo",
++                    ty: RawTy("InputFile"),
++                    descr: Doc(
++                        md: "The static photo to send. Pass a file_id as FileId to send a photo that exists on the Telegram servers (recommended) or upload a new photo using multipart/form-data. Sending live photos by a URL is currently unsupported. [More info on Sending Files »]",
++                        md_links: {"More info on Sending Files »": "https://core.telegram.org/bots/api#sending-files"},
++                    ),
++                ),
++                Param(
++                    name: "caption",
++                    ty: Option(String),
++                    descr: Doc(md: "Live photo caption (may also be used when resending live photos by _file\\_id_), 0-1024 characters after entities parsing"),
++                ),
++                Param(
++                    name: "parse_mode",
++                    ty: Option(RawTy("ParseMode")),
++                    descr: Doc(
++                        md: "Mode for parsing entities in the live photo caption. See [formatting options] for more details.",
++                        md_links: {"formatting options": "https://core.telegram.org/bots/api#formatting-options"},
++                    ),
++                ),
++                Param(
++                    name: "caption_entities",
++                    ty: Option(ArrayOf(RawTy("MessageEntity"))),
++                    descr: Doc(md: "List of special entities that appear in the caption, which can be specified instead of _parse\\_mode_"),
++                ),
++                Param(
++                    name: "show_caption_above_media",
++                    ty: Option(bool),
++                    descr: Doc(md: "Pass True, if the caption must be shown above the message media"),
++                ),
++                Param(
++                    name: "has_spoiler",
++                    ty: Option(bool),
++                    descr: Doc(md: "Pass True if the live photo needs to be covered with a spoiler animation"),
++                ),
++                Param(
++                    name: "disable_notification",
++                    ty: Option(bool),
++                    descr: Doc(
++                        md: "Sends the message [silently]. Users will receive a notification with no sound.",
++                        md_links: {"silently": "https://telegram.org/blog/channels-2-0#silent-messages"},
++                    )
++                ),
++                Param(
++                    name: "protect_content",
++                    ty: Option(bool),
++                    descr: Doc(md: "Protects the contents of sent messages from forwarding and saving"),
++                ),
++                Param(
++                    name: "allow_paid_broadcast",
++                    ty: Option(bool),
++                    descr: Doc(md: "Pass `true` to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance"),
++                ),
++                Param(
++                    name: "message_effect_id",
++                    ty: Option(RawTy("EffectId")),
++                    descr: Doc(md: "Unique identifier of the message effect to be added to the message; for private chats only"),
++                ),
++                Param(
++                    name: "suggested_post_parameters",
++                    ty: Option(RawTy("SuggestedPostParameters")),
++                    descr: Doc(md: "An object containing the parameters of the suggested post to send; for direct messages chats only. If the message is sent as a reply to another suggested post, then that suggested post is automatically declined."),
++                ),
++                Param(
++                    name: "reply_parameters",
++                    ty: Option(RawTy("ReplyParameters")),
++                    descr: Doc(md: "Description of the message to reply to"),
++                ),
++                Param(
++                    name: "reply_markup",
++                    ty: Option(RawTy("ReplyMarkup")),
++                    descr: Doc(
++                        md: "Additional interface options. A JSON-serialized object for an [inline keyboard], [custom reply keyboard], instructions to remove a reply keyboard or to force a reply from the user. Not supported for messages sent on behalf of a business account.",
++                        md_links: {
++                            "inline keyboard": "https://core.telegram.org/bots#inline-keyboards-and-on-the-fly-updating",
++                            "custom reply keyboard": "https://core.telegram.org/bots#keyboards",
++                        }
++                    ),
++                ),
++            ],
++        ),
+         Method(
+             names: ("sendAnimation", "SendAnimation", "send_animation"),
+             return_ty: RawTy("Message"),
+diff --git a/src/adaptors/cache_me.rs b/src/adaptors/cache_me.rs
+index f638ae0..9901d6d 100644
+--- a/src/adaptors/cache_me.rs
++++ b/src/adaptors/cache_me.rs
+@@ -102,6 +102,7 @@ where
+         send_audio,
+         send_document,
+         send_video,
++        send_live_photo,
+         send_animation,
+         send_voice,
+         send_video_note,
+diff --git a/src/adaptors/erased.rs b/src/adaptors/erased.rs
+index 49132e8..8c8e990 100644
+--- a/src/adaptors/erased.rs
++++ b/src/adaptors/erased.rs
+@@ -204,6 +204,7 @@ where
+         send_audio,
+         send_document,
+         send_video,
++        send_live_photo,
+         send_animation,
+         send_voice,
+         send_video_note,
+@@ -437,6 +438,13 @@ trait ErasableRequester<'a> {
+         video: InputFile,
+     ) -> ErasedRequest<'a, SendVideo, Self::Err>;
+ 
++    fn send_live_photo(
++        &self,
++        chat_id: Recipient,
++        live_photo: InputFile,
++        photo: InputFile,
++    ) -> ErasedRequest<'a, SendLivePhoto, Self::Err>;
++
+     fn send_animation(
+         &self,
+         chat_id: Recipient,
+@@ -1376,6 +1384,15 @@ where
+         Requester::send_video(self, chat_id, video).erase()
+     }
+ 
++    fn send_live_photo(
++        &self,
++        chat_id: Recipient,
++        live_photo: InputFile,
++        photo: InputFile,
++    ) -> ErasedRequest<'a, SendLivePhoto, Self::Err> {
++        Requester::send_live_photo(self, chat_id, live_photo, photo).erase()
++    }
++
+     fn send_animation(
+         &self,
+         chat_id: Recipient,
+diff --git a/src/adaptors/parse_mode.rs b/src/adaptors/parse_mode.rs
+index cc880bf..39f99ff 100644
+--- a/src/adaptors/parse_mode.rs
++++ b/src/adaptors/parse_mode.rs
+@@ -8,8 +8,8 @@ use crate::{
+         EditMessageCaptionInline, EditMessageChecklist, EditMessageMedia, EditMessageMediaInline,
+         EditMessageText, EditMessageTextInline, EditStory, GiftPremiumSubscription, PostStory,
+         SavePreparedInlineMessage, SendAnimation, SendAudio, SendChecklist, SendDocument, SendGift,
+-        SendGiftChat, SendMediaGroup, SendMessage, SendPaidMedia, SendPhoto, SendPoll, SendVideo,
+-        SendVoice,
++        SendGiftChat, SendLivePhoto, SendMediaGroup, SendMessage, SendPaidMedia, SendPhoto,
++        SendPoll, SendVideo, SendVoice,
+     },
+     prelude::Requester,
+     requests::{HasPayload, Output, Request},
+@@ -138,6 +138,7 @@ where
+     B::SendMessage: Clone,
+     B::SendPhoto: Clone,
+     B::SendVideo: Clone,
++    B::SendLivePhoto: Clone,
+     B::SendAudio: Clone,
+     B::SendDocument: Clone,
+     B::SendAnimation: Clone,
+@@ -169,6 +170,7 @@ where
+         send_message,
+         send_photo,
+         send_video,
++        send_live_photo,
+         send_audio,
+         send_document,
+         send_animation,
+@@ -379,6 +381,7 @@ impl_visit_parse_modes! {
+     SendMessage => [parse_mode],
+     SendPhoto => [parse_mode],
+     SendVideo => [parse_mode],
++    SendLivePhoto => [parse_mode],
+     SendAudio => [parse_mode],
+     SendDocument => [parse_mode],
+     SendAnimation => [parse_mode],
+@@ -511,6 +514,7 @@ fn visit_parse_modes_in_input_media(
+ 
+     let parse_mode = match media {
+         Photo(m) => &mut m.parse_mode,
++        LivePhoto(m) => &mut m.parse_mode,
+         Video(m) => &mut m.parse_mode,
+         Animation(m) => &mut m.parse_mode,
+         Audio(m) => &mut m.parse_mode,
 diff --git a/src/adaptors/throttle/request.rs b/src/adaptors/throttle/request.rs
 index a785ccc..dda0d27 100644
 --- a/src/adaptors/throttle/request.rs
@@ -49,6 +281,26 @@ index a785ccc..dda0d27 100644
              }
          }
  
+diff --git a/src/adaptors/throttle/requester_impl.rs b/src/adaptors/throttle/requester_impl.rs
+index 80da391..e7fbd6c 100644
+--- a/src/adaptors/throttle/requester_impl.rs
++++ b/src/adaptors/throttle/requester_impl.rs
+@@ -50,6 +50,7 @@ where
+     B::SendAudio: Clone + Send + Sync + 'static,
+     B::SendDocument: Clone + Send + Sync + 'static,
+     B::SendVideo: Clone + Send + Sync + 'static,
++    B::SendLivePhoto: Clone + Send + Sync + 'static,
+     B::SendAnimation: Clone + Send + Sync + 'static,
+     B::SendVoice: Clone + Send + Sync + 'static,
+     B::SendVideoNote: Clone + Send + Sync + 'static,
+@@ -77,6 +78,7 @@ where
+         send_audio,
+         send_document,
+         send_video,
++        send_live_photo,
+         send_animation,
+         send_voice,
+         send_video_note,
 diff --git a/src/adaptors/throttle/worker.rs b/src/adaptors/throttle/worker.rs
 index 6879628..255bab4 100644
 --- a/src/adaptors/throttle/worker.rs
@@ -86,10 +338,256 @@ index 6879628..255bab4 100644
          }
      }
  }
+diff --git a/src/adaptors/trace.rs b/src/adaptors/trace.rs
+index ae02122..ecb9704 100644
+--- a/src/adaptors/trace.rs
++++ b/src/adaptors/trace.rs
+@@ -132,6 +132,7 @@ where
+         send_audio,
+         send_document,
+         send_video,
++        send_live_photo,
+         send_animation,
+         send_voice,
+         send_video_note,
+diff --git a/src/bot/api.rs b/src/bot/api.rs
+index 7998386..8540568 100644
+--- a/src/bot/api.rs
++++ b/src/bot/api.rs
+@@ -130,6 +130,23 @@ impl Requester for Bot {
+         Self::SendVideo::new(self.clone(), payloads::SendVideo::new(chat_id, video))
+     }
+ 
++    type SendLivePhoto = MultipartRequest<payloads::SendLivePhoto>;
++
++    fn send_live_photo<C>(
++        &self,
++        chat_id: C,
++        live_photo: InputFile,
++        photo: InputFile,
++    ) -> Self::SendLivePhoto
++    where
++        C: Into<Recipient>,
++    {
++        Self::SendLivePhoto::new(
++            self.clone(),
++            payloads::SendLivePhoto::new(chat_id, live_photo, photo),
++        )
++    }
++
+     type SendAnimation = MultipartRequest<payloads::SendAnimation>;
+ 
+     fn send_animation<C>(&self, chat_id: C, animation: InputFile) -> Self::SendAnimation
+diff --git a/src/local_macros.rs b/src/local_macros.rs
+index 10b12ec..5dc1edb 100644
+--- a/src/local_macros.rs
++++ b/src/local_macros.rs
+@@ -549,6 +549,14 @@ macro_rules! requester_forward {
+             $body!(send_video this (chat_id: C, video: InputFile))
+         }
+     };
++    (@method send_live_photo $body:ident $ty:ident) => {
++        type SendLivePhoto = $ty![SendLivePhoto];
++
++        fn send_live_photo<C>(&self, chat_id: C, live_photo: InputFile, photo: InputFile) -> Self::SendLivePhoto where C: Into<Recipient> {
++            let this = self;
++            $body!(send_live_photo this (chat_id: C, live_photo: InputFile, photo: InputFile))
++        }
++    };
+     (@method send_animation $body:ident $ty:ident) => {
+         type SendAnimation = $ty![SendAnimation];
+ 
+diff --git a/src/payloads.rs b/src/payloads.rs
+index aa2857b..731c744 100644
+--- a/src/payloads.rs
++++ b/src/payloads.rs
+@@ -126,6 +126,7 @@ mod send_game;
+ mod send_gift;
+ mod send_gift_chat;
+ mod send_invoice;
++mod send_live_photo;
+ mod send_location;
+ mod send_media_group;
+ mod send_message;
+@@ -313,6 +314,7 @@ pub use send_game::{SendGame, SendGameSetters};
+ pub use send_gift::{SendGift, SendGiftSetters};
+ pub use send_gift_chat::{SendGiftChat, SendGiftChatSetters};
+ pub use send_invoice::{SendInvoice, SendInvoiceSetters};
++pub use send_live_photo::{SendLivePhoto, SendLivePhotoSetters};
+ pub use send_location::{SendLocation, SendLocationSetters};
+ pub use send_media_group::{SendMediaGroup, SendMediaGroupSetters};
+ pub use send_message::{SendMessage, SendMessageSetters};
+diff --git a/src/payloads/send_live_photo.rs b/src/payloads/send_live_photo.rs
+new file mode 100644
+index 0000000..e2cd6e4
+--- /dev/null
++++ b/src/payloads/send_live_photo.rs
+@@ -0,0 +1,69 @@
++//! Generated by `codegen_payloads`, do not edit by hand.
++
++use serde::Serialize;
++
++use crate::types::{
++    BusinessConnectionId, EffectId, InputFile, Message, MessageEntity, ParseMode, Recipient,
++    ReplyMarkup, ReplyParameters, SuggestedPostParameters, ThreadId, TopicId,
++};
++
++impl_payload! {
++    @[multipart = live_photo, photo]
++    /// Use this method to send live photos. On success, the sent [`Message`] is returned.
++    ///
++    /// [`Message`]: crate::types::Message
++    #[derive(Debug, Clone, Serialize)]
++    pub SendLivePhoto (SendLivePhotoSetters) => Message {
++        required {
++            /// Unique identifier for the target chat or username of the target channel (in the format `@channelusername`)
++            pub chat_id: Recipient [into],
++            /// Live photo video to send. The video must be no longer than 10 seconds and must not exceed 10 MB in size. Pass a file_id as FileId to send a video that exists on the Telegram servers (recommended) or upload a new video using multipart/form-data. Sending live photos by a URL is currently unsupported. [More info on Sending Files »]
++            ///
++            /// [More info on Sending Files »]: crate::types::InputFile
++            pub live_photo: InputFile,
++            /// The static photo to send. Pass a file_id as FileId to send a photo that exists on the Telegram servers (recommended) or upload a new photo using multipart/form-data. Sending live photos by a URL is currently unsupported. [More info on Sending Files »]
++            ///
++            /// [More info on Sending Files »]: crate::types::InputFile
++            pub photo: InputFile,
++        }
++        optional {
++            /// Unique identifier of the business connection on behalf of which the message will be sent
++            pub business_connection_id: BusinessConnectionId,
++            /// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
++            pub message_thread_id: ThreadId,
++            /// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
++            pub direct_messages_topic_id: TopicId,
++            /// Live photo caption (may also be used when resending live photos by _file\_id_), 0-1024 characters after entities parsing
++            pub caption: String [into],
++            /// Mode for parsing entities in the live photo caption. See [formatting options] for more details.
++            ///
++            /// [formatting options]: https://core.telegram.org/bots/api#formatting-options
++            pub parse_mode: ParseMode,
++            /// List of special entities that appear in the caption, which can be specified instead of _parse\_mode_
++            pub caption_entities: Vec<MessageEntity> [collect],
++            /// Pass True, if the caption must be shown above the message media
++            pub show_caption_above_media: bool,
++            /// Pass True if the live photo needs to be covered with a spoiler animation
++            pub has_spoiler: bool,
++            /// Sends the message [silently]. Users will receive a notification with no sound.
++            ///
++            /// [silently]: https://telegram.org/blog/channels-2-0#silent-messages
++            pub disable_notification: bool,
++            /// Protects the contents of sent messages from forwarding and saving
++            pub protect_content: bool,
++            /// Pass `true` to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
++            pub allow_paid_broadcast: bool,
++            /// Unique identifier of the message effect to be added to the message; for private chats only
++            pub message_effect_id: EffectId,
++            /// An object containing the parameters of the suggested post to send; for direct messages chats only. If the message is sent as a reply to another suggested post, then that suggested post is automatically declined.
++            pub suggested_post_parameters: SuggestedPostParameters,
++            /// Description of the message to reply to
++            pub reply_parameters: ReplyParameters,
++            /// Additional interface options. A JSON-serialized object for an [inline keyboard], [custom reply keyboard], instructions to remove a reply keyboard or to force a reply from the user. Not supported for messages sent on behalf of a business account.
++            ///
++            /// [inline keyboard]: https://core.telegram.org/bots#inline-keyboards-and-on-the-fly-updating
++            /// [custom reply keyboard]: https://core.telegram.org/bots#keyboards
++            pub reply_markup: ReplyMarkup [into],
++        }
++    }
++}
+diff --git a/src/payloads/setters.rs b/src/payloads/setters.rs
+index fc76d42..0eecaf1 100644
+--- a/src/payloads/setters.rs
++++ b/src/payloads/setters.rs
+@@ -45,15 +45,16 @@ pub use crate::payloads::{
+     SavePreparedInlineMessageSetters as _, SendAnimationSetters as _, SendAudioSetters as _,
+     SendChatActionSetters as _, SendChecklistSetters as _, SendContactSetters as _,
+     SendDiceSetters as _, SendDocumentSetters as _, SendGameSetters as _, SendGiftChatSetters as _,
+-    SendGiftSetters as _, SendInvoiceSetters as _, SendLocationSetters as _,
+-    SendMediaGroupSetters as _, SendMessageSetters as _, SendPaidMediaSetters as _,
+-    SendPhotoSetters as _, SendPollSetters as _, SendStickerSetters as _, SendVenueSetters as _,
+-    SendVideoNoteSetters as _, SendVideoSetters as _, SendVoiceSetters as _,
+-    SetBusinessAccountBioSetters as _, SetBusinessAccountGiftSettingsSetters as _,
+-    SetBusinessAccountNameSetters as _, SetBusinessAccountProfilePhotoSetters as _,
+-    SetBusinessAccountUsernameSetters as _, SetChatAdministratorCustomTitleSetters as _,
+-    SetChatDescriptionSetters as _, SetChatMenuButtonSetters as _, SetChatPermissionsSetters as _,
+-    SetChatPhotoSetters as _, SetChatStickerSetSetters as _, SetChatTitleSetters as _,
++    SendGiftSetters as _, SendInvoiceSetters as _, SendLivePhotoSetters as _,
++    SendLocationSetters as _, SendMediaGroupSetters as _, SendMessageSetters as _,
++    SendPaidMediaSetters as _, SendPhotoSetters as _, SendPollSetters as _,
++    SendStickerSetters as _, SendVenueSetters as _, SendVideoNoteSetters as _,
++    SendVideoSetters as _, SendVoiceSetters as _, SetBusinessAccountBioSetters as _,
++    SetBusinessAccountGiftSettingsSetters as _, SetBusinessAccountNameSetters as _,
++    SetBusinessAccountProfilePhotoSetters as _, SetBusinessAccountUsernameSetters as _,
++    SetChatAdministratorCustomTitleSetters as _, SetChatDescriptionSetters as _,
++    SetChatMenuButtonSetters as _, SetChatPermissionsSetters as _, SetChatPhotoSetters as _,
++    SetChatStickerSetSetters as _, SetChatTitleSetters as _,
+     SetCustomEmojiStickerSetThumbnailSetters as _, SetGameScoreInlineSetters as _,
+     SetGameScoreSetters as _, SetMessageReactionSetters as _, SetMyCommandsSetters as _,
+     SetMyDefaultAdministratorRightsSetters as _, SetMyDescriptionSetters as _,
+diff --git a/src/requests/requester.rs b/src/requests/requester.rs
+index c40f5c4..4536f75 100644
+--- a/src/requests/requester.rs
++++ b/src/requests/requester.rs
+@@ -272,6 +272,18 @@ pub trait Requester {
+     where
+         C: Into<Recipient>;
+ 
++    type SendLivePhoto: Request<Payload = SendLivePhoto, Err = Self::Err>;
++
++    /// For Telegram documentation see [`SendLivePhoto`].
++    fn send_live_photo<C>(
++        &self,
++        chat_id: C,
++        live_photo: InputFile,
++        photo: InputFile,
++    ) -> Self::SendLivePhoto
++    where
++        C: Into<Recipient>;
++
+     type SendAnimation: Request<Payload = SendAnimation, Err = Self::Err>;
+ 
+     /// For Telegram documentation see [`SendAnimation`].
+@@ -1679,6 +1691,7 @@ macro_rules! forward_all {
+             send_audio,
+             send_document,
+             send_video,
++            send_live_photo,
+             send_animation,
+             send_voice,
+             send_video_note,
+diff --git a/src/types.rs b/src/types.rs
+index 3786c79..3db40b7 100644
+--- a/src/types.rs
++++ b/src/types.rs
+@@ -112,6 +112,7 @@ pub use keyboard_button_request_users::*;
+ pub use label_price::*;
+ pub use link_preview_options::*;
+ pub use live_period::*;
++pub use live_photo::*;
+ pub use location::*;
+ pub use login_url::*;
+ pub use mask_position::*;
+@@ -288,6 +289,7 @@ mod keyboard_button_request_users;
+ mod label_price;
+ mod link_preview_options;
+ mod live_period;
++mod live_photo;
+ mod location;
+ mod login_url;
+ mod mask_position;
 diff --git a/src/types/external_reply_info.rs b/src/types/external_reply_info.rs
-index 0495434..6d95f00 100644
+index 0495434..f67cf34 100644
 --- a/src/types/external_reply_info.rs
 +++ b/src/types/external_reply_info.rs
+@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
+ 
+ use crate::types::{
+     Animation, Audio, Chat, Checklist, Contact, Dice, Document, Game, Giveaway, GiveawayWinners,
+-    Invoice, LinkPreviewOptions, Location, MessageId, MessageOrigin, PaidMediaInfo, PhotoSize,
+-    Poll, Sticker, Story, Venue, Video, VideoNote, Voice,
++    Invoice, LinkPreviewOptions, LivePhoto, Location, MessageId, MessageOrigin, PaidMediaInfo,
++    PhotoSize, Poll, Sticker, Story, Venue, Video, VideoNote, Voice,
+ };
+ 
+ /// This object contains information about a message that is being replied to,
 @@ -18,7 +18,7 @@ pub struct ExternalReplyInfo {
      pub chat: Option<Chat>,
      /// Unique message identifier inside the original chat. Available only if
@@ -111,7 +609,15 @@ index 0495434..6d95f00 100644
  }
  
  #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-@@ -65,3 +67,39 @@ pub enum ExternalReplyInfoKind {
+@@ -53,6 +55,7 @@ pub enum ExternalReplyInfoKind {
+     Game(Game),
+     Venue(Venue),
+     Location(Location),
++    LivePhoto(LivePhoto),
+     Photo(Vec<PhotoSize>),
+     Poll(Poll),
+     Checklist(Checklist),
+@@ -65,3 +68,39 @@ pub enum ExternalReplyInfoKind {
      Voice(Voice),
      Invoice(Invoice),
  }
@@ -151,10 +657,276 @@ index 0495434..6d95f00 100644
 +        assert!(matches!(info.kind, Some(ExternalReplyInfoKind::Dice(_))));
 +    }
 +}
+diff --git a/src/types/input_media.rs b/src/types/input_media.rs
+index f99f09d..962509a 100644
+--- a/src/types/input_media.rs
++++ b/src/types/input_media.rs
+@@ -13,6 +13,7 @@ use crate::types::{InputFile, MessageEntity, ParseMode, Seconds};
+ #[serde(rename_all = "snake_case")]
+ pub enum InputMedia {
+     Photo(InputMediaPhoto),
++    LivePhoto(InputMediaLivePhoto),
+     Video(InputMediaVideo),
+     Animation(InputMediaAnimation),
+     Audio(InputMediaAudio),
+@@ -105,6 +106,104 @@ impl InputMediaPhoto {
+     }
+ }
+ 
++/// Represents a live photo to be sent.
++///
++/// [The official docs](https://core.telegram.org/bots/api#inputmedialivephoto).
++#[serde_with::skip_serializing_none]
++#[derive(Clone, Debug, Serialize)]
++#[cfg_attr(test, derive(schemars::JsonSchema))]
++pub struct InputMediaLivePhoto {
++    /// Video of the live photo to send. Sending live photos by a URL is
++    /// currently unsupported.
++    pub media: InputFile,
++
++    /// The static photo to send. Sending live photos by a URL is currently
++    /// unsupported.
++    pub photo: InputFile,
++
++    /// Caption of the live photo to be sent, 0-1024 characters.
++    pub caption: Option<String>,
++
++    /// Send [Markdown] or [HTML], if you want Telegram apps to show [bold,
++    /// italic, fixed-width text or inline URLs] in the media caption.
++    ///
++    /// [Markdown]: https://core.telegram.org/bots/api#markdown-style
++    /// [HTML]: https://core.telegram.org/bots/api#html-style
++    /// [bold, italic, fixed-width text or inline URLs]: https://core.telegram.org/bots/api#formatting-options
++    pub parse_mode: Option<ParseMode>,
++
++    /// List of special entities that appear in the caption, which can be
++    /// specified instead of `parse_mode`.
++    pub caption_entities: Option<Vec<MessageEntity>>,
++
++    /// Pass `true`, if the caption must be shown above the message media.
++    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
++    pub show_caption_above_media: bool,
++
++    /// Pass `true` if the live photo needs to be covered with a spoiler
++    /// animation.
++    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
++    pub has_spoiler: bool,
++}
++
++impl InputMediaLivePhoto {
++    pub const fn new(media: InputFile, photo: InputFile) -> Self {
++        Self {
++            media,
++            photo,
++            caption: None,
++            parse_mode: None,
++            caption_entities: None,
++            show_caption_above_media: false,
++            has_spoiler: false,
++        }
++    }
++
++    pub fn media(mut self, val: InputFile) -> Self {
++        self.media = val;
++        self
++    }
++
++    pub fn photo(mut self, val: InputFile) -> Self {
++        self.photo = val;
++        self
++    }
++
++    pub fn caption<S>(mut self, val: S) -> Self
++    where
++        S: Into<String>,
++    {
++        self.caption = Some(val.into());
++        self
++    }
++
++    pub const fn parse_mode(mut self, val: ParseMode) -> Self {
++        self.parse_mode = Some(val);
++        self
++    }
++
++    pub fn caption_entities<C>(mut self, val: C) -> Self
++    where
++        C: IntoIterator<Item = MessageEntity>,
++    {
++        self.caption_entities = Some(val.into_iter().collect());
++        self
++    }
++
++    pub fn show_caption_above_media(mut self, val: bool) -> Self {
++        self.show_caption_above_media = val;
++        self
++    }
++
++    /// Sets [`has_spoiler`] to `true`.
++    ///
++    /// [`has_spoiler`]: InputMediaLivePhoto::has_spoiler
++    pub fn spoiler(mut self) -> Self {
++        self.has_spoiler = true;
++        self
++    }
++}
++
+ /// Represents a video to be sent.
+ ///
+ /// [The official docs](https://core.telegram.org/bots/api#inputmediavideo).
+@@ -585,6 +684,7 @@ impl From<InputMedia> for InputFile {
+     fn from(media: InputMedia) -> InputFile {
+         match media {
+             InputMedia::Photo(InputMediaPhoto { media, .. })
++            | InputMedia::LivePhoto(InputMediaLivePhoto { media, .. })
+             | InputMedia::Document(InputMediaDocument { media, .. })
+             | InputMedia::Audio(InputMediaAudio { media, .. })
+             | InputMedia::Animation(InputMediaAnimation { media, .. })
+@@ -598,30 +698,32 @@ impl InputMedia {
+     pub(crate) fn files(&self) -> impl Iterator<Item = &InputFile> {
+         use InputMedia::*;
+ 
+-        let (media, thumbnail) = match self {
++        let (media, second) = match self {
+             Photo(InputMediaPhoto { media, .. }) => (media, None),
++            LivePhoto(InputMediaLivePhoto { media, photo, .. }) => (media, Some(photo)),
+             Document(InputMediaDocument { media, thumbnail, .. })
+             | Audio(InputMediaAudio { media, thumbnail, .. })
+             | Animation(InputMediaAnimation { media, thumbnail, .. })
+             | Video(InputMediaVideo { media, thumbnail, .. }) => (media, thumbnail.as_ref()),
+         };
+ 
+-        iter::once(media).chain(thumbnail)
++        iter::once(media).chain(second)
+     }
+ 
+     /// Returns an iterator of all files in this input media
+     pub(crate) fn files_mut(&mut self) -> impl Iterator<Item = &mut InputFile> {
+         use InputMedia::*;
+ 
+-        let (media, thumbnail) = match self {
++        let (media, second) = match self {
+             Photo(InputMediaPhoto { media, .. }) => (media, None),
++            LivePhoto(InputMediaLivePhoto { media, photo, .. }) => (media, Some(photo)),
+             Document(InputMediaDocument { media, thumbnail, .. })
+             | Audio(InputMediaAudio { media, thumbnail, .. })
+             | Animation(InputMediaAnimation { media, thumbnail, .. })
+             | Video(InputMediaVideo { media, thumbnail, .. }) => (media, thumbnail.as_mut()),
+         };
+ 
+-        iter::once(media).chain(thumbnail)
++        iter::once(media).chain(second)
+     }
+ }
+ 
+@@ -645,6 +747,18 @@ mod tests {
+         assert_eq!(expected_json, actual_json);
+     }
+ 
++    #[test]
++    fn live_photo_serialize() {
++        let expected_json = r#"{"type":"live_photo","media":"123456","photo":"654321"}"#;
++        let live_photo = InputMedia::LivePhoto(InputMediaLivePhoto::new(
++            InputFile::file_id("123456".into()),
++            InputFile::file_id("654321".into()),
++        ));
++
++        let actual_json = serde_json::to_string(&live_photo).unwrap();
++        assert_eq!(expected_json, actual_json);
++    }
++
+     #[test]
+     fn video_serialize() {
+         let expected_json = r#"{"type":"video","media":"123456"}"#;
+diff --git a/src/types/live_photo.rs b/src/types/live_photo.rs
+new file mode 100644
+index 0000000..549e9f9
+--- /dev/null
++++ b/src/types/live_photo.rs
+@@ -0,0 +1,56 @@
++use mime::Mime;
++use serde::{Deserialize, Serialize};
++
++use crate::types::{FileMeta, PhotoSize, Seconds};
++
++/// This object represents a live photo: a photo with a short video.
++///
++/// [The official docs](https://core.telegram.org/bots/api#livephoto).
++#[serde_with::skip_serializing_none]
++#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
++#[cfg_attr(test, derive(schemars::JsonSchema))]
++pub struct LivePhoto {
++    /// Available sizes of the corresponding static photo.
++    pub photo: Option<Vec<PhotoSize>>,
++
++    /// Metadata of the video file.
++    #[serde(flatten)]
++    pub file: FileMeta,
++
++    /// Video width as defined by sender.
++    pub width: u32,
++
++    /// Video height as defined by sender.
++    pub height: u32,
++
++    /// Duration of the video in seconds as defined by sender.
++    pub duration: Seconds,
++
++    /// Mime type of the video as defined by sender.
++    #[serde(with = "crate::types::non_telegram_types::mime::opt_deser")]
++    #[cfg_attr(test, schemars(with = "Option<String>"))]
++    pub mime_type: Option<Mime>,
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn deserialize() {
++        let json = r#"{
++            "photo": [{"file_id": "p", "file_unique_id": "pu", "width": 90, "height": 90}],
++            "file_id": "v",
++            "file_unique_id": "vu",
++            "width": 1080,
++            "height": 1350,
++            "duration": 3,
++            "mime_type": "video/mp4",
++            "file_size": 100000
++        }"#;
++        let live_photo: LivePhoto = serde_json::from_str(json).unwrap();
++        assert_eq!(live_photo.file.id.0, "v");
++        assert_eq!(live_photo.photo.unwrap().len(), 1);
++        assert_eq!(live_photo.duration, Seconds::from_seconds(3));
++    }
++}
 diff --git a/src/types/message.rs b/src/types/message.rs
-index 960e30b..c281327 100644
+index 960e30b..1b18935 100644
 --- a/src/types/message.rs
 +++ b/src/types/message.rs
+@@ -11,14 +11,14 @@ use crate::types::{
+     Contact, Dice, DirectMessagePriceChanged, DirectMessagesTopic, Document, ExternalReplyInfo,
+     ForumTopicClosed, ForumTopicCreated, ForumTopicEdited, ForumTopicReopened, Game,
+     GeneralForumTopicHidden, GeneralForumTopicUnhidden, GiftInfo, Giveaway, GiveawayCompleted,
+-    GiveawayCreated, GiveawayWinners, InlineKeyboardMarkup, Invoice, LinkPreviewOptions, Location,
+-    MaybeInaccessibleMessage, MessageAutoDeleteTimerChanged, MessageEntity, MessageEntityRef,
+-    MessageId, MessageOrigin, PaidMediaInfo, PaidMessagePriceChanged, PassportData, PhotoSize,
+-    Poll, ProximityAlertTriggered, RefundedPayment, Sticker, Story, SuccessfulPayment,
+-    SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined, SuggestedPostInfo,
+-    SuggestedPostPaid, SuggestedPostRefunded, TextQuote, ThreadId, True, UniqueGiftInfo, User,
+-    UsersShared, Venue, Video, VideoChatEnded, VideoChatParticipantsInvited, VideoChatScheduled,
+-    VideoChatStarted, VideoNote, Voice, WebAppData, WriteAccessAllowed,
++    GiveawayCreated, GiveawayWinners, InlineKeyboardMarkup, Invoice, LinkPreviewOptions, LivePhoto,
++    Location, MaybeInaccessibleMessage, MessageAutoDeleteTimerChanged, MessageEntity,
++    MessageEntityRef, MessageId, MessageOrigin, PaidMediaInfo, PaidMessagePriceChanged,
++    PassportData, PhotoSize, Poll, ProximityAlertTriggered, RefundedPayment, Sticker, Story,
++    SuccessfulPayment, SuggestedPostApprovalFailed, SuggestedPostApproved, SuggestedPostDeclined,
++    SuggestedPostInfo, SuggestedPostPaid, SuggestedPostRefunded, TextQuote, ThreadId, True,
++    UniqueGiftInfo, User, UsersShared, Venue, Video, VideoChatEnded, VideoChatParticipantsInvited,
++    VideoChatScheduled, VideoChatStarted, VideoNote, Voice, WebAppData, WriteAccessAllowed,
+ };
+ 
+ /// This object represents a message.
 @@ -557,6 +557,18 @@ pub struct MediaDocument {
  pub struct MediaPaid {
      /// Message contains paid media; information about the paid media.
@@ -174,7 +946,18 @@ index 960e30b..c281327 100644
  }
  
  #[serde_with::skip_serializing_none]
-@@ -1239,6 +1251,10 @@ mod getters {
+@@ -585,6 +597,10 @@ pub struct MediaPhoto {
+     /// Message is a photo, available sizes of the photo.
+     pub photo: Vec<PhotoSize>,
+ 
++    /// Message is a live photo, information about the live photo. Telegram
++    /// sets `photo` along with it, so a live photo is also a photo message.
++    pub live_photo: Option<LivePhoto>,
++
+     /// Caption for the photo, 0-1024 characters.
+     pub caption: Option<String>,
+ 
+@@ -1239,6 +1255,10 @@ mod getters {
                      media_kind: MediaKind::Document(MediaDocument { caption_entities, .. }),
                      ..
                  })
@@ -185,7 +968,7 @@ index 960e30b..c281327 100644
                  | Common(MessageCommon {
                      media_kind: MediaKind::Photo(MediaPhoto { caption_entities, .. }),
                      ..
-@@ -1258,13 +1274,15 @@ mod getters {
+@@ -1258,13 +1278,15 @@ mod getters {
          /// Returns `true` if the caption must be shown above the message media.
          ///
          /// Getter for [`MediaPhoto::show_caption_above_media`],
@@ -203,7 +986,7 @@ index 960e30b..c281327 100644
                      | MediaKind::Photo(MediaPhoto { show_caption_above_media, .. })
                      | MediaKind::Video(MediaVideo { show_caption_above_media, .. }) => {
                          show_caption_above_media
-@@ -1272,7 +1290,6 @@ mod getters {
+@@ -1272,7 +1294,6 @@ mod getters {
                      MediaKind::Audio(_)
                      | MediaKind::Contact(_)
                      | MediaKind::Document(_)
@@ -211,7 +994,25 @@ index 960e30b..c281327 100644
                      | MediaKind::Game(_)
                      | MediaKind::Venue(_)
                      | MediaKind::Location(_)
-@@ -1449,6 +1466,7 @@ mod getters {
+@@ -1386,6 +1407,17 @@ mod getters {
+             }
+         }
+ 
++        #[must_use]
++        pub fn live_photo(&self) -> Option<&types::LivePhoto> {
++            match &self.kind {
++                Common(MessageCommon {
++                    media_kind: MediaKind::Photo(MediaPhoto { live_photo, .. }),
++                    ..
++                }) => live_photo.as_ref(),
++                _ => None,
++            }
++        }
++
+         #[must_use]
+         pub fn sticker(&self) -> Option<&types::Sticker> {
+             match &self.kind {
+@@ -1449,6 +1481,7 @@ mod getters {
                          MediaKind::Animation(MediaAnimation { caption, .. })
                          | MediaKind::Audio(MediaAudio { caption, .. })
                          | MediaKind::Document(MediaDocument { caption, .. })
@@ -219,7 +1020,7 @@ index 960e30b..c281327 100644
                          | MediaKind::Photo(MediaPhoto { caption, .. })
                          | MediaKind::Video(MediaVideo { caption, .. })
                          | MediaKind::Voice(MediaVoice { caption, .. }),
-@@ -3524,4 +3542,29 @@ mod tests {
+@@ -3524,4 +3557,29 @@ mod tests {
          let message: Message = from_str(json).unwrap();
          assert!(message.show_caption_above_media())
      }
