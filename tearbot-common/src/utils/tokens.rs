@@ -5,7 +5,10 @@ use teloxide::utils::markdown;
 
 use crate::{
     near_utils::FtBalance,
-    utils::{cosmetics::get_user_emoji, explorers::format_account_explorer_links},
+    utils::{
+        cosmetics::{CosmeticsPlace, get_user_emoji},
+        explorers::format_account_explorer_links,
+    },
     xeon::XeonState,
 };
 
@@ -220,10 +223,11 @@ pub fn format_usd_amount(amount: f64) -> String {
     )
 }
 
-pub async fn format_account_id(account_id: &AccountId) -> String {
+/// The account, with its badge as `place` shows it, as MarkdownV2
+pub async fn format_account_id(account_id: &AccountId, place: CosmeticsPlace<'_>) -> String {
     format!(
         "{emoji}[{name}](https://pikespeak.ai/wallet-explorer/{account_id}) {explorers}",
-        emoji = get_user_emoji(account_id.as_str()).await,
+        emoji = get_user_emoji(account_id.as_str(), place).await,
         name = markdown::escape(account_id.as_ref()),
         explorers = format_account_explorer_links(account_id),
     )

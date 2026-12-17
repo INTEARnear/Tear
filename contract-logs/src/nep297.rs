@@ -17,6 +17,7 @@ use tearbot_common::{
     tgbot::NotificationDestination,
     utils::{
         chat::{DM_CHAT, check_admin_permission_in_chat, get_chat_title_cached_5m},
+        cosmetics::CosmeticsPlace,
         explorers::format_tx_explorer_links,
         store::PersistentCachedStore,
         tokens::format_account_id,
@@ -101,7 +102,11 @@ impl ContractLogsNep297Module {
                                 standard = markdown::escape(&standard),
                                 version = markdown::escape(&version),
                                 event = markdown::escape(&event),
-                                account_id = format_account_id(&account_id).await,
+                                account_id = format_account_id(
+                                    &account_id,
+                                    CosmeticsPlace::Chat(&bot, chat_id.chat_id())
+                                )
+                                .await,
                                 log = markdown::escape_code(&log_serialized),
                                 tx_links = format_tx_explorer_links(&transaction_id),
                             );
@@ -489,13 +494,27 @@ impl XeonBotModule for ContractLogsNep297Module {
                             if let Some(account_id) = &filter.account_id {
                                 components.push(format!(
                                     "account {account_id}",
-                                    account_id = format_account_id(account_id).await
+                                    account_id = format_account_id(
+                                        account_id,
+                                        CosmeticsPlace::Chat(
+                                            context.bot(),
+                                            context.chat_id().chat_id()
+                                        )
+                                    )
+                                    .await
                                 ));
                             }
                             if let Some(predecessor_id) = &filter.predecessor_id {
                                 components.push(format!(
                                     "predecessor {predecessor_id}",
-                                    predecessor_id = format_account_id(predecessor_id).await
+                                    predecessor_id = format_account_id(
+                                        predecessor_id,
+                                        CosmeticsPlace::Chat(
+                                            context.bot(),
+                                            context.chat_id().chat_id()
+                                        )
+                                    )
+                                    .await
                                 ));
                             }
                             if let Some(standard) = &filter.standard {
@@ -610,13 +629,27 @@ impl XeonBotModule for ContractLogsNep297Module {
                         if let Some(account_id) = &filter.account_id {
                             components.push(format!(
                                 "*Account:* {account_id}",
-                                account_id = format_account_id(account_id).await
+                                account_id = format_account_id(
+                                    account_id,
+                                    CosmeticsPlace::Chat(
+                                        context.bot(),
+                                        context.chat_id().chat_id()
+                                    )
+                                )
+                                .await
                             ));
                         }
                         if let Some(predecessor_id) = &filter.predecessor_id {
                             components.push(format!(
                                 "*Predecessor:* {predecessor_id}",
-                                predecessor_id = format_account_id(predecessor_id).await
+                                predecessor_id = format_account_id(
+                                    predecessor_id,
+                                    CosmeticsPlace::Chat(
+                                        context.bot(),
+                                        context.chat_id().chat_id()
+                                    )
+                                )
+                                .await
                             ));
                         }
                         if let Some(standard) = &filter.standard {

@@ -18,7 +18,7 @@ use tearbot_common::utils::apis::search_token;
 use tearbot_common::utils::chat::{
     DM_CHAT, check_admin_permission_in_chat, get_chat_title_cached_5m,
 };
-use tearbot_common::utils::cosmetics::{get_referrer_emoji, get_user_emoji};
+use tearbot_common::utils::cosmetics::{CosmeticsPlace, get_referrer_emoji, get_user_emoji};
 use tearbot_common::utils::explorers::{format_account_explorer_links, format_tx_explorer_links};
 use tearbot_common::utils::intear_api::{BalanceSource, get_user_balances};
 use tearbot_common::utils::nep297_events::MemeCookingEventKind;
@@ -55,7 +55,7 @@ const MAX_EMOJI_VECTOR_LENGTH: usize = 1000;
 /// 💦 as a custom emoji, written the way custom emojis a user sends are kept
 const DEFAULT_EMOJI: &str = "![💦](tg://emoji?id=5953988320630415439)";
 
-const NOT_MEMECOINS: &[&str] = &[
+const BLACKLISTED_TOKENS: &[&str] = &[
     "dac17f958d2ee523a2206206994597c13d831ec7.factory.bridge.near",
     "usdt.tether-token.near",
     "token.v2.ref-finance.near",
@@ -64,10 +64,8 @@ const NOT_MEMECOINS: &[&str] = &[
     "token.burrow.near",
     "linear-protocol.near",
     "853d955acef822db058eb8505911ed77f175b99e.factory.bridge.near",
-    "aurora",
     "2260fac5e5542a773aa44fbcfedf7c193bc2c599.factory.bridge.near",
     "22.contract.portalbridge.near",
-    "token.sweat",
     "aaaaaa20d9e0e2461697782ef11675f668207961.factory.bridge.near",
     "meta-pool.near",
     "6b175474e89094c44da98b954eedeac495271d0f.factory.bridge.near",
@@ -79,12 +77,11 @@ const NOT_MEMECOINS: &[&str] = &[
     "staker1.msig1.trufin.near",
     "nbtc.bridge.near",
     "mpdao-token.near",
-    "token.rhealab.near",
     "lst.rhealab.near",
-    "xtoken.rhealab.near",
     "token.publicailab.near",
     "qtc.omft.near",
 ];
+const BLACKLISTED_FACTORIES: &[&str] = &["smithii.near"];
 
 pub struct FtBuybotModule {
     xeon: Arc<XeonState>,
@@ -288,9 +285,12 @@ impl FtBuybotModule {
                                         token
                                     };
                                     let is_excluded_from_trending_or_dumpers =
-                                        NOT_MEMECOINS.iter().any(|excluded| {
+                                        BLACKLISTED_TOKENS.iter().any(|excluded| {
                                             Token::TokenId(excluded.parse().unwrap()) == token
-                                        });
+                                        }) || matches!(&token, Token::TokenId(token_id)
+                                            if BLACKLISTED_FACTORIES.iter().any(|factory| {
+                                                token_id.as_str().ends_with(&format!(".{factory}"))
+                                            }));
                                     if is_excluded_from_trending_or_dumpers
                                         && (is_trending_chat || is_dumpers_chat)
                                     {
@@ -319,7 +319,13 @@ impl FtBuybotModule {
                                         },
                                     );
                                     let referrer_prefix = match referrer.as_deref() {
-                                        Some(referrer) => get_referrer_emoji(referrer).await,
+                                        Some(referrer) => {
+                                            get_referrer_emoji(
+                                                referrer,
+                                                CosmeticsPlace::Chat(&bot, chat_id.chat_id()),
+                                            )
+                                            .await
+                                        }
                                         None => "".to_string(),
                                     };
                                     let message = format!(
@@ -354,6 +360,10 @@ impl FtBuybotModule {
                                                     component
                                                         .create(
                                                             &xeon,
+                                                            CosmeticsPlace::Chat(
+                                                                &bot,
+                                                                chat_id.chat_id(),
+                                                            ),
                                                             &trader,
                                                             &token,
                                                             amount,
@@ -649,7 +659,11 @@ impl FtBuybotModule {
                                     let index = (hash as usize) % EMOJIS.len();
                                     EMOJIS[index]
                                 };
-                                let lp_provider = format_account_id(&lp_provider).await;
+                                let lp_provider = format_account_id(
+                                    &lp_provider,
+                                    CosmeticsPlace::Chat(&bot, chat_id.chat_id()),
+                                )
+                                .await;
                                 let message = format!(
                                     "
 {action_emoji} *NEW {token_name_main} LP {action_name}*
@@ -812,6 +826,10 @@ impl FtBuybotModule {
                                                 component
                                                     .create(
                                                         &xeon,
+                                                        CosmeticsPlace::Chat(
+                                                            &bot,
+                                                            chat_id.chat_id(),
+                                                        ),
                                                         &trader,
                                                         &token,
                                                         near_amount,
@@ -1051,6 +1069,7 @@ impl FtBuybotComponent {
     pub async fn create(
         &self,
         xeon: &XeonState,
+        place: CosmeticsPlace<'_>,
         trader: &AccountId,
         token: &Token,
         // For TokenId, means amount of tokens
@@ -1134,11 +1153,11 @@ impl FtBuybotComponent {
                     ""
                 };
                 let name = if *show_social_name {
-                    format_account_id(trader).await
+                    format_account_id(trader, place).await
                 } else {
                     format!(
                         "{}{} {}",
-                        get_user_emoji(trader.as_str()).await,
+                        get_user_emoji(trader.as_str(), place).await,
                         markdown::escape(trader.as_str()),
                         format_account_explorer_links(trader)
                     )
@@ -4048,7 +4067,17 @@ Message Preview:
                                 components.push(
                                     component
                                         .create(
-                                            &self.xeon, &trader, &token_id, amount, false, false, 0,
+                                            &self.xeon,
+                                            CosmeticsPlace::Chat(
+                                                context.bot(),
+                                                target_chat_id.chat_id(),
+                                            ),
+                                            &trader,
+                                            &token_id,
+                                            amount,
+                                            false,
+                                            false,
+                                            0,
                                         )
                                         .await,
                                 );

@@ -19,6 +19,7 @@ use tearbot_common::{
     tgbot::NotificationDestination,
     utils::{
         chat::{DM_CHAT, check_admin_permission_in_chat, get_chat_title_cached_5m},
+        cosmetics::CosmeticsPlace,
         explorers::format_tx_explorer_links,
         store::PersistentCachedStore,
         tokens::{format_account_id, format_usd_amount},
@@ -128,8 +129,16 @@ impl BurrowLiquidationsModule {
 
 [Check Burrow](https://app.burrow.finance/dashboard/) \\| Tx: {tx_links}
                         ",
-                                account_id = format_account_id(&account_id).await,
-                                liquidator = format_account_id(&liquidator_id).await,
+                                account_id = format_account_id(
+                                    &account_id,
+                                    CosmeticsPlace::Chat(&bot, chat_id.chat_id())
+                                )
+                                .await,
+                                liquidator = format_account_id(
+                                    &liquidator_id,
+                                    CosmeticsPlace::Chat(&bot, chat_id.chat_id())
+                                )
+                                .await,
                                 amount = markdown::escape(&format_usd_amount(repaid_sum)),
                                 amount_lost = markdown::escape(&format_usd_amount(
                                     collateral_sum - repaid_sum

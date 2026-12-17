@@ -15,11 +15,16 @@ use cached::proc_macro::cached;
 use itertools::Itertools;
 use near_crypto::SecretKey;
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "trading-bot-module")]
+use tearbot_common::bot_commands::UnseenWrap2026;
 #[allow(unused_imports)]
 use tearbot_common::near_primitives::types::AccountId;
 use tearbot_common::utils::{
     apis::parse_meme_cooking_link,
-    cosmetics::{get_referrer, get_user},
+    cosmetics::{
+        CosmeticsPlace, badge_of_start_parameter, custom_emoji, get_referrer,
+        get_series_and_badges, referrer_of_start_parameter,
+    },
     requests::get_reqwest_client,
     rpc::account_exists,
 };
@@ -333,8 +338,14 @@ impl XeonBotModule for HubModule {
                                                         if let Some(near_account) = &connected.near
                                                         {
                                                             changes.push(
-                                                                format_account_id(&near_account.0)
-                                                                    .await,
+                                                                format_account_id(
+                                                                    &near_account.0,
+                                                                    CosmeticsPlace::Chat(
+                                                                        &bot,
+                                                                        ChatId(user_id.0 as i64),
+                                                                    ),
+                                                                )
+                                                                .await,
                                                             );
                                                         } else {
                                                             changes.push(
@@ -1857,34 +1868,46 @@ impl XeonBotModule for HubModule {
                         }
                     }
                 }
-                if let Some(account_id) = data.strip_prefix("badge-") {
-                    if let Ok(account_id) = account_id.replace('=', ".").parse::<AccountId>() {
-                        let message = format!(
-                            "{account_id} has {badge} badge\\. Buy badges on [intea\\.rs/badges](https://intea.rs/badges)",
-                            account_id = markdown::escape(account_id.as_str()),
-                            badge = match get_user(account_id.as_str()).await {
-                                Some(user) => markdown::escape(&user.emoji),
-                                None => "no".to_string(),
-                            },
-                        );
-                        let reply_markup = InlineKeyboardMarkup::default();
-                        bot.send_text_message(chat_id.into(), message, reply_markup)
-                            .await?;
-                    }
+                if let Some(cosmetic) = badge_of_start_parameter(&data)
+                    && let Some((all_series, badges)) = get_series_and_badges().await
+                    && let Some(badge) = badges.get(cosmetic)
+                    && let Some(series) = all_series.get(&badge.series)
+                {
+                    let message = format!(
+                        "This user has selected {emoji} *{name}* as their badge\n\n{description}",
+                        emoji = custom_emoji(&badge.emoji, &badge.telegram_custom_emoji_id),
+                        name = markdown::escape(&series.name),
+                        description = markdown::escape(&series.description),
+                    );
+                    #[cfg(feature = "trading-bot-module")]
+                    let buttons = vec![vec![InlineKeyboardButton::callback(
+                        "🎖️ Manage Your Badge",
+                        bot.to_callback_data(&TgCommand::TradingBotBadges {
+                            selected_account_id: None,
+                            page: 0,
+                        })
+                        .await,
+                    )]];
+                    #[cfg(not(feature = "trading-bot-module"))]
+                    let buttons = Vec::<Vec<InlineKeyboardButton>>::new();
+                    bot.send_text_message(
+                        chat_id.into(),
+                        message,
+                        InlineKeyboardMarkup::new(buttons),
+                    )
+                    .await?;
                 }
-                if let Some(referrer) = data.strip_prefix("referrer-") {
-                    if let Ok(referrer) = referrer.replace('=', ".").parse::<AccountId>() {
-                        let message = format!(
-                            "This swap happened on {name}",
-                            name = markdown::escape(&match get_referrer(referrer.as_str()).await {
-                                Some(cosmetics) => cosmetics.name,
-                                None => referrer.to_string(),
-                            }),
-                        );
-                        let reply_markup = InlineKeyboardMarkup::default();
-                        bot.send_text_message(chat_id.into(), message, reply_markup)
-                            .await?;
-                    }
+                if let Some(referrer) = referrer_of_start_parameter(&data) {
+                    let message = format!(
+                        "This trade happened on {name}",
+                        name = markdown::escape(&match get_referrer(&referrer).await {
+                            Some(cosmetics) => cosmetics.name,
+                            None => referrer,
+                        }),
+                    );
+                    let reply_markup = InlineKeyboardMarkup::default();
+                    bot.send_text_message(chat_id.into(), message, reply_markup)
+                        .await?;
                 }
             }
             MessageCommand::ChooseChat => {
@@ -2587,7 +2610,11 @@ Your withdrawable balance: {}, connected account: {}
                         tokens.into_iter().join(", ")
                     },
                     if let Some(connected) = &connected_near {
-                        format_account_id(&connected.0).await
+                        format_account_id(
+                            &connected.0,
+                            CosmeticsPlace::Chat(context.bot(), context.chat_id().chat_id()),
+                        )
+                        .await
                     } else {
                         "None".to_string()
                     }
@@ -2821,6 +2848,20 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
             "
         .trim()
         .to_string();
+        #[cfg(feature = "trading-bot-module")]
+        let message = if context
+            .bot()
+            .xeon()
+            .get_resource::<UnseenWrap2026>((context.bot().id(), context.user_id()))
+            .await
+            .is_some()
+        {
+            format!(
+                "{message}\n\nYour 2026 Wrapped is ready: Type /wrap to see it and mint a free NFT"
+            )
+        } else {
+            message.to_string()
+        };
         let mut buttons = Vec::new();
         #[cfg(feature = "trading-bot-module")]
         buttons.push(vec![InlineKeyboardButton::callback(
@@ -2935,7 +2976,11 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
         {
             message += &format!(
                 "\nConnected NEAR account: {}",
-                format_account_id(&near_account_id.0).await
+                format_account_id(
+                    &near_account_id.0,
+                    CosmeticsPlace::Chat(context.bot(), context.chat_id().chat_id()),
+                )
+                .await
             );
         }
         let chat = context

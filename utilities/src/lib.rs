@@ -18,6 +18,7 @@ use tearbot_common::{
     tgbot::{MustAnswerCallbackQuery, TgCallbackContext},
     utils::{
         apis::search_token,
+        cosmetics::CosmeticsPlace,
         requests::get_cached_30s,
         rpc::{view_account_cached_30s, view_cached_30s},
         tokens::{
@@ -259,7 +260,11 @@ impl XeonBotModule for UtilitiesModule {
                     holders_str.push_str(&format!(
                         "{i}\\. {account_id} : *{balance}*\n",
                         i = i + 1,
-                        account_id = format_account_id(&account_id).await,
+                        account_id = format_account_id(
+                            &account_id,
+                            CosmeticsPlace::Chat(context.bot(), context.chat_id().chat_id())
+                        )
+                        .await,
                         balance = if let Some(balance) = balance {
                             markdown::escape(&format_tokens(balance, &token_id, Some(&xeon)).await)
                         } else {
@@ -536,7 +541,14 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                         {
                             staked_near_str.push_str(&format!(
                                 "\n\\- {pool_id} : *{staked_amount}*{unstaked}",
-                                pool_id = format_account_id(&pool_id).await,
+                                pool_id = format_account_id(
+                                    &pool_id,
+                                    CosmeticsPlace::Chat(
+                                        context.bot(),
+                                        context.chat_id().chat_id()
+                                    )
+                                )
+                                .await,
                                 staked_amount = markdown::escape(
                                     &format_near_amount(staked_amount, &xeon).await
                                 ),
@@ -620,7 +632,11 @@ Tokens:
 {tokens_balance}
 Tokens and staking data provided by [FASTNEAR](https://fastnear.com) 💚
                     ",
-                    format_account_id(&account_id).await,
+                    format_account_id(
+                        &account_id,
+                        CosmeticsPlace::Chat(context.bot(), context.chat_id().chat_id())
+                    )
+                    .await,
                     markdown::escape(&format_near_amount(near_balance, &xeon).await),
                 );
                 let buttons = InlineKeyboardMarkup::new(vec![

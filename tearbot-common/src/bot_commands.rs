@@ -661,6 +661,21 @@ pub enum TgCommand {
         receiver_id: AccountId,
     },
     #[cfg(feature = "trading-bot-module")]
+    TradingBotBadges {
+        selected_account_id: Option<AccountId>,
+        page: usize,
+    },
+    #[cfg(feature = "trading-bot-module")]
+    TradingBotBadge {
+        selected_account_id: AccountId,
+        series: String,
+    },
+    #[cfg(feature = "trading-bot-module")]
+    TradingBotBadgeUse {
+        selected_account_id: AccountId,
+        series: String,
+    },
+    #[cfg(feature = "trading-bot-module")]
     TradingBotSettings,
     #[cfg(feature = "trading-bot-module")]
     TradingBotSettingsSlippage,
@@ -2522,6 +2537,13 @@ pub struct NetworkConfigResource(pub Arc<NetworkConfig>);
 
 impl Resource for NetworkConfigResource {
     type Key = ();
+}
+
+/// That the user has a 2026 Wrapped they haven't opened, by bot and user
+pub struct UnseenWrap2026;
+
+impl Resource for UnseenWrap2026 {
+    type Key = (UserId, UserId);
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]

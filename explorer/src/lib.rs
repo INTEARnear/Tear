@@ -33,6 +33,7 @@ use tearbot_common::{
     tgbot::{BotData, MustAnswerCallbackQuery, TgCallbackContext},
     utils::{
         apis::search_token,
+        cosmetics::CosmeticsPlace,
         explorers::format_tx_explorer_links,
         format_duration,
         intear_api::{INTEAR_API_URL, Table},
@@ -364,7 +365,11 @@ Tx: {tx_links}
                                                 format!("\n{}", result.join(", "))
                                             }
                                         }),
-                                        trader = format_account_id(&trade.trader).await,
+                                        trader = format_account_id(
+                                            &trade.trader,
+                                            CosmeticsPlace::InlineResult
+                                        )
+                                        .await,
                                         tx_links = format_tx_explorer_links(trade.transaction_id),
                                         block = if let Ok(timestamp) =
                                             get_block_timestamp(BlockId::Height(trade.block_height))
@@ -593,7 +598,11 @@ Tx: {tx_links}
                                                 format!("\n{}", result.join(", "))
                                             }
                                         }),
-                                        trader = format_account_id(&trade.trader).await,
+                                        trader = format_account_id(
+                                            &trade.trader,
+                                            CosmeticsPlace::InlineResult
+                                        )
+                                        .await,
                                         tx_links = format_tx_explorer_links(trade.transaction_id),
                                         block = if let Ok(timestamp) =
                                             get_block_timestamp(BlockId::Height(trade.block_height))
@@ -1071,7 +1080,7 @@ Tokens:
 
 [Nearblocks](https://nearblocks.io/account/{account_id}) \\| [Pikespeak](https://pikespeak.ai/wallet-explorer/{account_id})
                             ",
-                            format_account_id(&account_id).await,
+                            format_account_id(&account_id, CosmeticsPlace::InlineResult).await,
                             markdown::escape(&format_near_amount(near_balance, bot.xeon()).await),
                         ))
                         .parse_mode(ParseMode::MarkdownV2)

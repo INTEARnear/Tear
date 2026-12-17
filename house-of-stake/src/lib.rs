@@ -22,6 +22,7 @@ use tearbot_common::{
     },
     utils::{
         chat::{DM_CHAT, check_admin_permission_in_chat, get_chat_title_cached_5m},
+        cosmetics::CosmeticsPlace,
         format_duration,
         rpc::view_not_cached,
         store::PersistentCachedStore,
@@ -222,7 +223,11 @@ impl HouseOfStakeModule {
 
 [View on HoS](https://gov.houseofstake.org/proposals/{proposal_id}) \\| [View on Forum]({link})",
                         title = markdown::escape(&title),
-                        proposer = format_account_id(&proposer_id).await,
+                        proposer = format_account_id(
+                            &proposer_id,
+                            CosmeticsPlace::Chat(&bot, chat_id.chat_id())
+                        )
+                        .await,
                         link = markdown::escape_link_url(&link),
                     );
 
@@ -282,7 +287,11 @@ impl HouseOfStakeModule {
 
 [Vote Now](https://gov.houseofstake.org/proposals/{proposal_id}) \\| [View on Forum]({link})",
                         title = markdown::escape(&title),
-                        account = format_account_id(&account_id).await,
+                        account = format_account_id(
+                            &account_id,
+                            CosmeticsPlace::Chat(&bot, chat_id.chat_id())
+                        )
+                        .await,
                         link = markdown::escape_link_url(&link),
                     );
 
@@ -384,7 +393,11 @@ impl HouseOfStakeModule {
 {vote_breakdown}
 [Vote](https://gov.houseofstake.org/proposals/{proposal_id}) \\| [View on Forum]({link})",
                         title = markdown::escape(&title),
-                        account = format_account_id(&account_id).await,
+                        account = format_account_id(
+                            &account_id,
+                            CosmeticsPlace::Chat(&bot, chat_id.chat_id())
+                        )
+                        .await,
                         vote_text = markdown::escape(vote_text),
                         balance = markdown::escape(
                             &format_near_amount_without_price(account_balance)
