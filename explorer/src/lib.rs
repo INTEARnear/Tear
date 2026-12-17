@@ -18,7 +18,7 @@ use tearbot_common::{
         types::{AccountId, BlockHeight, BlockId},
         views::{
             AccessKeyPermissionView, ActionView, FinalExecutionStatus, ReceiptEnumView,
-            TxExecutionStatus,
+            TransactionEnvelopeView, TxExecutionStatus,
         },
     },
     teloxide::{
@@ -813,8 +813,7 @@ CA: `{ca}`
                             "
 *Transaction*: `{tx_hash}`
 *Status*: {status}
-*Signer*: `{signer}`
-*Receiver*: `{receiver}`
+{participants}
 *In Block*: {in_block}
 *Gas Fees Burnt*: {fees_burnt}
 *Actions*:
@@ -823,8 +822,14 @@ CA: `{ca}`
 Tx: {tx_links}
                         ",
                             tx_links = format_tx_explorer_links(tx_hash),
-                            signer = outcome.transaction.signer_id,
-                            receiver = outcome.transaction.receiver_id,
+                            participants = match &outcome.transaction {
+                                TransactionEnvelopeView::Signed(signed_tx) => format!(
+                                    "*Signer*: `{}`\n*Receiver*: `{}`",
+                                    signed_tx.signer_id, signed_tx.receiver_id
+                                ),
+                                TransactionEnvelopeView::Unsigned(external_call) =>
+                                    format!("*External Call To*: `{}`", external_call.contract_id),
+                            },
                             in_block = if let Ok(timestamp) = get_block_timestamp(BlockId::Hash(
                                 outcome.transaction_outcome.block_hash
                             ))
@@ -857,13 +862,21 @@ Tx: {tx_links}
                                 )
                                 .await
                             ),
-                            actions = {
-                                let mut result = Vec::new();
-                                for action in &outcome.transaction.actions {
-                                    result
-                                        .push(format!("\\- {}", format_action(action, bot).await));
+                            actions = match &outcome.transaction {
+                                TransactionEnvelopeView::Signed(signed_tx) => {
+                                    let mut result = Vec::new();
+                                    for action in &signed_tx.actions {
+                                        result.push(format!(
+                                            "\\- {}",
+                                            format_action(action, bot).await
+                                        ));
+                                    }
+                                    result.join("\n")
                                 }
-                                result.join("\n")
+                                TransactionEnvelopeView::Unsigned(external_call) => format!(
+                                    "\\- External call with {} bytes payload",
+                                    external_call.payload.len()
+                                ),
                             },
                         ))
                         .parse_mode(ParseMode::MarkdownV2)
