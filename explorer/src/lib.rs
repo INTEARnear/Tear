@@ -11,7 +11,7 @@ use near_jsonrpc_primitives::types::{
 use rand::Rng;
 use serde::Deserialize;
 use tearbot_common::{
-    bot_commands::MessageCommand,
+    bot_commands::{MessageCommand, WRAP_SHARE_QUERY, WRAP_SHARE_WITHOUT_AMOUNTS_QUERY},
     near_primitives::{
         action::{Action, delegate::VersionedDelegateActionPayload},
         hash::CryptoHash,
@@ -134,7 +134,10 @@ impl XeonBotModule for ExplorerModule {
         bot: &BotData,
         query: &InlineQuery,
     ) -> Vec<InlineQueryResult> {
-        if query.query.is_empty() {
+        if query.query.is_empty()
+            || query.query == WRAP_SHARE_QUERY
+            || query.query == WRAP_SHARE_WITHOUT_AMOUNTS_QUERY
+        {
             return vec![];
         }
 

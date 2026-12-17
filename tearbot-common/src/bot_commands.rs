@@ -643,6 +643,24 @@ pub enum TgCommand {
     #[cfg(feature = "trading-bot-module")]
     TradingBotWrapDone,
     #[cfg(feature = "trading-bot-module")]
+    TradingBotWrapShare,
+    #[cfg(feature = "trading-bot-module")]
+    TradingBotWrapShareAmounts {
+        hidden: bool,
+    },
+    #[cfg(feature = "trading-bot-module")]
+    TradingBotWrapSbt,
+    #[cfg(feature = "trading-bot-module")]
+    TradingBotWrapSbtAnotherReceiver,
+    #[cfg(feature = "trading-bot-module")]
+    TradingBotWrapSbtReceiver {
+        receiver_id: AccountId,
+    },
+    #[cfg(feature = "trading-bot-module")]
+    TradingBotWrapSbtMint {
+        receiver_id: AccountId,
+    },
+    #[cfg(feature = "trading-bot-module")]
     TradingBotSettings,
     #[cfg(feature = "trading-bot-module")]
     TradingBotSettingsSlippage,
@@ -1372,6 +1390,11 @@ pub enum TgCommand {
     },
 }
 
+/// What a 2026 Wrapped share button types after the bot's name, for the poster with and without
+/// its dollar amounts. Only the trading bot answers these.
+pub const WRAP_SHARE_QUERY: &str = "2026 wrapped";
+pub const WRAP_SHARE_WITHOUT_AMOUNTS_QUERY: &str = "2026 wrapped, no $";
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub enum TokenType {
     Near,
@@ -1581,6 +1604,8 @@ pub enum MessageCommand {
         amount: FtBalance,
         selected_account_id: AccountId,
     },
+    #[cfg(feature = "trading-bot-module")]
+    TradingBotWrapSbtAskForReceiver,
     #[cfg(feature = "trading-bot-module")]
     TradingBotSettingsSetSlippage,
     #[cfg(feature = "trading-bot-module")]
