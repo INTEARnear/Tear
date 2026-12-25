@@ -998,18 +998,18 @@ impl RaidBotModule {
                         continue;
                     };
 
-                    let chat_entries = match bot_config.chat_configs.values().await {
-                        Ok(entries) => entries,
+                    let chat_ids = match bot_config.chat_configs.values().await {
+                        Ok(entries) => entries.map(|entry| *entry.key()).collect::<Vec<_>>(),
                         Err(e) => {
                             log::error!("Failed to get chat configs: {e:?}");
                             continue;
                         }
                     };
 
-                    for entry in chat_entries {
-                        let chat_id = *entry.key();
-                        let mut config = entry.value().clone();
-
+                    for chat_id in chat_ids {
+                        let Some(config) = bot_config.chat_configs.get(&chat_id).await else {
+                            continue;
+                        };
                         if !config.enabled {
                             log::info!("Chat {chat_id} is not enabled");
                             continue;
@@ -1069,11 +1069,13 @@ impl RaidBotModule {
                                 .and_then(|t| t.with_second(0))
                                 .and_then(|t| t.with_nanosecond(0))
                                 .unwrap_or(now);
-                            config.last_reset = Some(floored);
-                            let _ = bot_config
+                            if let Err(e) = bot_config
                                 .chat_configs
-                                .insert_or_update(chat_id, config)
-                                .await;
+                                .edit(chat_id, |config| config.last_reset = Some(floored), None)
+                                .await
+                            {
+                                log::error!("Failed to save leaderboard reset: {e:?}");
+                            }
 
                             log::info!("Leaderboard reset for chat {} in bot {}", chat_id, bot_id);
                         }
