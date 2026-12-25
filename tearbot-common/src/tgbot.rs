@@ -932,24 +932,27 @@ impl BotData {
         let xeon = Arc::clone(&self.xeon);
         tokio::spawn(async move {
             while let Some(inline_query) = inline_query_receiver.recv().await {
-                let bot = xeon.bot(&me).unwrap();
-                let mut results = Vec::new();
-                for module in xeon.bot_modules().await.iter() {
+                let xeon = Arc::clone(&xeon);
+                tokio::spawn(async move {
                     let bot = xeon.bot(&me).unwrap();
-                    let module_results = module.handle_inline_query(&bot, &inline_query).await;
-                    results.extend(module_results);
-                }
-                if let Err(err) = bot
-                    .bot()
-                    .answer_inline_query(inline_query.id.clone(), results.clone())
-                    .is_personal(true)
-                    .cache_time(0)
-                    .await
-                {
-                    log::error!(
-                        "Error answering inline query {inline_query:?}: {err:?}\n\nTried to answer: {results:?}"
-                    );
-                }
+                    let mut results = Vec::new();
+                    for module in xeon.bot_modules().await.iter() {
+                        let bot = xeon.bot(&me).unwrap();
+                        let module_results = module.handle_inline_query(&bot, &inline_query).await;
+                        results.extend(module_results);
+                    }
+                    if let Err(err) = bot
+                        .bot()
+                        .answer_inline_query(inline_query.id.clone(), results.clone())
+                        .is_personal(true)
+                        .cache_time(0)
+                        .await
+                    {
+                        log::error!(
+                            "Error answering inline query {inline_query:?}: {err:?}\n\nTried to answer: {results:?}"
+                        );
+                    }
+                });
             }
         });
         Ok(())
