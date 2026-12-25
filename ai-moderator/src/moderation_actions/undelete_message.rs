@@ -1,7 +1,7 @@
 use tearbot_common::{
     teloxide::{prelude::ChatId, types::InlineKeyboardMarkup, utils::markdown},
     tgbot::{Attachment, TgCallbackContext},
-    utils::chat::mention_user_or_chat,
+    utils::chat::{check_admin_permission_in_chat, mention_user_or_chat},
 };
 
 pub async fn handle_button(
@@ -12,6 +12,9 @@ pub async fn handle_button(
     message_text: String,
     attachment: Attachment,
 ) -> Result<(), anyhow::Error> {
+    if !check_admin_permission_in_chat(ctx.bot(), chat_id, ctx.user_id()).await {
+        return Ok(());
+    }
     let buttons = Vec::<Vec<_>>::new();
     let reply_markup = InlineKeyboardMarkup::new(buttons);
     let message = format!(
