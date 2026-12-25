@@ -7,6 +7,7 @@ use serde::de::DeserializeOwned;
 lazy_static! {
     static ref CLIENT: reqwest::Client = reqwest::Client::builder()
         .user_agent("Tear Bot")
+        .timeout(Duration::from_secs(60))
         .build()
         .expect("Failed to create reqwest client");
 }
@@ -16,13 +17,7 @@ pub fn get_reqwest_client() -> &'static reqwest::Client {
 }
 
 async fn _get_internal(uri: &str) -> Result<serde_json::Value, anyhow::Error> {
-    Ok(get_reqwest_client()
-        .get(uri)
-        .timeout(Duration::from_secs(60))
-        .send()
-        .await?
-        .json()
-        .await?)
+    Ok(get_reqwest_client().get(uri).send().await?.json().await?)
 }
 
 #[cached(time = 30, result = true, size = 50)]

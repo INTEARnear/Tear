@@ -1,5 +1,6 @@
 use std::any::Any;
 use std::fmt::Debug;
+use std::time::Duration;
 
 use base64::prelude::{BASE64_STANDARD, Engine};
 use serde::de::DeserializeOwned;
@@ -329,6 +330,7 @@ pub async fn get_ai_response(
         .post(api_url)
         .header("Authorization", authorization)
         .json(&data)
+        .timeout(Duration::from_secs(5 * 60))
         .send()
         .await;
 

@@ -74,7 +74,7 @@ pub async fn start_indexers(tx: Sender<IndexerEvent>) {
         )))
         .parallel_join(new_token_indexer::NewTokenIndexer::new(
             MainnetEventSender(tx.clone()),
-            near_min_api::RpcClient::new(rpc_urls),
+            near_min_api::RpcClient::new(rpc_urls).with_request_timeout(Duration::from_secs(30)),
             TxtFileStorage::new("known_tokens.txt").await,
             TxtFileStorage::new("known_nft_tokens.txt").await,
         ));
