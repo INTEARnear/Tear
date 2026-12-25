@@ -46,7 +46,6 @@ use tokio::sync::RwLock;
 use crate::near_utils::FtBalance;
 use crate::utils::chat::ChatPermissionLevel;
 use crate::utils::markdownv2;
-use crate::utils::requests::fetch_file_cached_1d;
 use crate::utils::rpc::view_cached_30s;
 use crate::utils::store::PersistentCachedStore;
 use crate::utils::tokens::{StringifiedBalance, WRAP_NEAR};
@@ -1007,17 +1006,32 @@ impl BotData {
                 .send_animation_by_file_id(chat_id, file_id.clone(), caption, reply_markup)
                 .await;
         }
-        let bytes = fetch_file_cached_1d(url.clone()).await?;
-        let message = attach_thread_id!(
-            self.bot
-                .send_animation(chat_id.chat_id(), InputFile::memory(bytes)),
+        let input_file = if ["http", "https"].contains(&url.scheme()) {
+            InputFile::url(url.clone())
+        } else {
+            self.send_text_message(chat_id, caption, reply_markup)
+                .await?;
+            return Ok(());
+        };
+        let result = attach_thread_id!(
+            self.bot.send_animation(chat_id.chat_id(), input_file),
             chat_id
         )
         .caption(&caption)
         .parse_mode(ParseMode::MarkdownV2)
-        .reply_markup(reply_markup)
-        .await
-        .inspect_err(log_send_error(chat_id, caption))?;
+        .reply_markup(reply_markup.clone())
+        .await;
+        let message = match result {
+            Ok(message) => message,
+            // Telegram only takes some file types by URL, and can't download from every server
+            Err(RequestError::Api(err)) => {
+                log::warn!("Failed to send animation {url} to {chat_id:?}: {err:?}");
+                self.send_text_message(chat_id, caption, reply_markup)
+                    .await?;
+                return Ok(());
+            }
+            Err(err) => return Err(err.into()),
+        };
         if let Some(file_id) = message.animation().map(|a| a.file.id.clone()) {
             self.animation_file_id_cache
                 .insert_if_not_exists(url.to_string(), file_id)
@@ -1038,17 +1052,29 @@ impl BotData {
                 .send_audio_by_file_id(chat_id, file_id.clone(), caption, reply_markup)
                 .await;
         }
-        let bytes = fetch_file_cached_1d(url.clone()).await?;
-        let message = attach_thread_id!(
-            self.bot
-                .send_audio(chat_id.chat_id(), InputFile::memory(bytes)),
-            chat_id
-        )
-        .caption(&caption)
-        .parse_mode(ParseMode::MarkdownV2)
-        .reply_markup(reply_markup)
-        .await
-        .inspect_err(log_send_error(chat_id, caption))?;
+        let input_file = if ["http", "https"].contains(&url.scheme()) {
+            InputFile::url(url.clone())
+        } else {
+            self.send_text_message(chat_id, caption, reply_markup)
+                .await?;
+            return Ok(());
+        };
+        let result = attach_thread_id!(self.bot.send_audio(chat_id.chat_id(), input_file), chat_id)
+            .caption(&caption)
+            .parse_mode(ParseMode::MarkdownV2)
+            .reply_markup(reply_markup.clone())
+            .await;
+        let message = match result {
+            Ok(message) => message,
+            // Telegram only takes some file types by URL, and can't download from every server
+            Err(RequestError::Api(err)) => {
+                log::warn!("Failed to send audio {url} to {chat_id:?}: {err:?}");
+                self.send_text_message(chat_id, caption, reply_markup)
+                    .await?;
+                return Ok(());
+            }
+            Err(err) => return Err(err.into()),
+        };
         if let Some(file_id) = message.audio().map(|a| a.file.id.clone()) {
             self.audio_file_id_cache
                 .insert_if_not_exists(url.to_string(), file_id)

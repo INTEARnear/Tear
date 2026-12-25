@@ -11,7 +11,6 @@ base64 = { workspace = true }
 cached = { workspace = true, features = [
     "async",
     "async_tokio_rt_multi_thread",
-    "disk_store",
 ] }
 chrono = { workspace = true }
 dashmap = { workspace = true }
