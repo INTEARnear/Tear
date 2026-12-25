@@ -83,7 +83,7 @@ No additional setup is required.
 
 #### Chart Command
 
-You need to have `geckodriver` installed and in your PATH.
+No additional setup is required.
 
 #### Wallet Tracking
 

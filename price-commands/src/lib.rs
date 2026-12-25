@@ -2,10 +2,9 @@ use std::time::Duration;
 use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
-use base64::prelude::{BASE64_STANDARD, Engine};
 use bigdecimal::{BigDecimal, ToPrimitive};
 use chrono::{DateTime, Utc};
-use fantoccini::{ClientBuilder, Locator};
+use itertools::{Itertools, izip};
 use serde::{Deserialize, Serialize};
 use tearbot_common::teloxide::prelude::Requester;
 use tearbot_common::tgbot::{Attachment, NotificationDestination};
@@ -32,12 +31,16 @@ use tearbot_common::{
     tgbot::{BotData, BotType, MustAnswerCallbackQuery, TgCallbackContext},
     xeon::{TokenScore, XeonBotModule, XeonState},
 };
-use tokio::process::Command;
-use tokio::sync::{Mutex, MutexGuard};
+
+use crate::chart::{Candle, draw_chart};
+
+mod chart;
+
+/// A bit more than a day of 15-minute candles
+const CHART_CANDLES: usize = 120;
 
 pub struct PriceCommandsModule {
     bot_configs: Arc<HashMap<UserId, PriceCommandsConfig>>,
-    ports: HashMap<u16, Arc<Mutex<()>>>,
 }
 
 impl PriceCommandsModule {
@@ -51,9 +54,6 @@ impl PriceCommandsModule {
         }
         Ok(Self {
             bot_configs: Arc::new(bot_configs),
-            ports: (10000..11000)
-                .map(|port| (port, Arc::new(Mutex::new(()))))
-                .collect(),
         })
     }
 }
@@ -247,12 +247,12 @@ impl XeonBotModule for PriceCommandsModule {
                     .await?;
                 return Ok(());
             };
-            let message = "Please wait, it usually takes 3\\-5 seconds \\.\\.\\.".to_string();
+            let message = "Please wait \\.\\.\\.".to_string();
             let reply_markup = InlineKeyboardMarkup::new(Vec::<Vec<_>>::new());
             let defer_message = bot
                 .send_text_message(chat_id.into(), message, reply_markup)
                 .await?;
-            let (message, attachment) = get_chart(token, bot, &self.ports).await;
+            let (message, attachment) = get_chart(token, bot).await;
             let buttons = Vec::<Vec<_>>::new();
             let reply_markup = InlineKeyboardMarkup::new(buttons);
             bot.bot().delete_message(chat_id, defer_message.id).await?;
@@ -1001,10 +1001,10 @@ impl XeonBotModule for PriceCommandsModule {
                     .bot()
                     .remove_message_command(&context.user_id())
                     .await?;
-                let message = "Please wait, it usually takes 3\\-5 seconds \\.\\.\\.";
+                let message = "Please wait \\.\\.\\.";
                 let reply_markup = InlineKeyboardMarkup::new(Vec::<Vec<_>>::new());
                 context.edit_or_send(message, reply_markup).await?;
-                let (message, attachment) = get_chart(token, context.bot(), &self.ports).await;
+                let (message, attachment) = get_chart(token, context.bot()).await;
                 let buttons = Vec::<Vec<_>>::new();
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 context
@@ -1137,93 +1137,78 @@ async fn get_price_message(token: AccountId, xeon: &XeonState) -> String {
     )
 }
 
-async fn get_chart(
-    token: AccountId,
-    bot: &BotData,
-    ports: &HashMap<u16, Arc<Mutex<()>>>,
-) -> (String, Attachment) {
-    let mut port: Option<(u16, MutexGuard<()>)> = None;
-    for (next_port, next_port_lock) in ports.iter() {
-        if let Ok(guard) = next_port_lock.try_lock() {
-            port = Some((*next_port, guard));
-            break;
-        }
+async fn get_candles(token: &AccountId) -> Result<Vec<Candle>, anyhow::Error> {
+    #[derive(Debug, Deserialize)]
+    struct Response {
+        tokens: HashMap<AccountId, TokenCandles>,
     }
-    let Some((port, port_lock)) = port else {
-        return ("An error occurred".to_string(), Attachment::None);
-    };
-    let mut cmd = Command::new("geckodriver")
-        .arg(format!("--port={port}"))
-        .arg("--log=fatal")
-        .spawn()
-        .expect("Failed to start geckodriver");
-    let mut connection_attempt = 0;
-    let client = loop {
-        let mut builder = ClientBuilder::rustls().expect("Rustls initialization failed");
-        builder.capabilities({
-            let mut capabilities = serde_json::map::Map::new();
-            let options = serde_json::json!({ "args": ["--headless"] });
-            capabilities.insert("moz:firefoxOptions".to_string(), options);
-            capabilities
-        });
-        match builder.connect(&format!("http://localhost:{port}")).await {
-            Ok(client) => break client,
-            Err(err) => {
-                if connection_attempt > 40 {
-                    log::warn!(
-                        "Failed to connect to geckodriver, attempt {connection_attempt}: {err:?}"
-                    );
-                }
-                if connection_attempt >= 50 {
-                    log::error!("Failed to connect to geckodriver, giving up: {err:?}");
-                    return ("An error occurred".to_string(), Attachment::None);
-                }
-                connection_attempt += 1;
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-        }
-    };
-    if let Err(err) = client
-        .goto(&format!(
-            "data:text/html;base64,{}#{token}",
-            BASE64_STANDARD.encode(include_bytes!("chart.html"))
+
+    #[derive(Debug, Deserialize)]
+    struct TokenCandles {
+        time: Vec<i64>,
+        usd: Prices,
+    }
+
+    #[derive(Debug, Deserialize)]
+    struct Prices {
+        open: Vec<f64>,
+        high: Vec<f64>,
+        low: Vec<f64>,
+        close: Vec<f64>,
+        volume: Vec<f64>,
+    }
+
+    let mut response = get_reqwest_client()
+        .get(format!(
+            "{INTEAR_API_URL}/candles?tokens={token}&resolution=15&count_back={CHART_CANDLES}"
         ))
-        .await
-    {
-        log::error!("Failed to open chart page: {err:?}");
-        return ("An error occurred".to_string(), Attachment::None);
-    }
-    let _ = client
-        .wait()
-        .at_most(Duration::from_secs(60))
-        .for_element(Locator::Id("ready"))
-        .await;
-    let screenshot = match client.screenshot().await {
-        Ok(screenshot) => screenshot,
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<Response>()
+        .await?;
+    let TokenCandles { time, usd } = response
+        .tokens
+        .remove(token)
+        .ok_or_else(|| anyhow::anyhow!("Token {token} doesn't exist"))?;
+    let candles = izip!(time, usd.open, usd.high, usd.low, usd.close, usd.volume)
+        .map(|(time, open, high, low, close, volume)| {
+            Ok(Candle {
+                opened_at: DateTime::from_timestamp_millis(time)
+                    .ok_or_else(|| anyhow::anyhow!("Invalid candle time {time}"))?,
+                open,
+                high,
+                low,
+                close,
+                volume,
+            })
+        })
+        .filter_ok(|candle| candle.low > 0.0)
+        .collect::<Result<Vec<_>, anyhow::Error>>()?;
+    anyhow::ensure!(!candles.is_empty(), "Token {token} has no price history");
+    Ok(candles)
+}
+
+async fn get_chart(token: AccountId, bot: &BotData) -> (String, Attachment) {
+    let candles = match get_candles(&token).await {
+        Ok(candles) => candles,
         Err(err) => {
-            log::error!("Failed to take screenshot: {err:?}");
+            log::error!("Failed to get candles of {token}: {err:?}");
             return ("An error occurred".to_string(), Attachment::None);
         }
     };
-
-    if let Err(err) = client.close().await {
-        log::error!("Failed to close chart browser: {err:?}");
-    }
-    if let Err(err) = cmd.kill().await {
-        log::error!("Failed to kill geckodriver: {err:?}");
-    }
-    drop(port_lock);
-
-    let chart_attachment = Attachment::PhotoBytes(screenshot);
+    let symbol = get_ft_metadata(&token)
+        .await
+        .map(|metadata| metadata.symbol)
+        .unwrap_or("Error".to_string());
     let message = format!(
         "*{token_name}* price chart\n\nCurrent price: *{price}*",
-        token_name = markdown::escape(
-            &get_ft_metadata(&token)
-                .await
-                .map(|metadata| metadata.symbol)
-                .unwrap_or("Error".to_string())
-        ),
+        token_name = markdown::escape(&symbol),
         price = markdown::escape(&format_usd_amount(bot.xeon().get_price(&token).await)),
     );
-    (message, chart_attachment)
+    (
+        message,
+        Attachment::PhotoBytes(draw_chart(&symbol, &candles)),
+    )
 }

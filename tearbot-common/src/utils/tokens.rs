@@ -179,7 +179,7 @@ pub fn format_token_amount(amount: FtBalance, decimals: u32, symbol: &str) -> St
     )
 }
 
-fn format_number(num: f64, precision: usize) -> String {
+pub fn format_number(num: f64, precision: usize) -> String {
     // First format with the desired precision
     let formatted = format!("{num:.precision$}");
 

@@ -1329,27 +1329,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cookie"
-version = "0.16.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e859cd57d0710d9e06c381b550c06e76992472a8c6d527aecd2fc673dcc231fb"
-dependencies = [
- "time",
- "version_check",
-]
-
-[[package]]
-name = "cookie"
-version = "0.18.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d1051564d50bd034562c2205b1757823903e6bdf5f9cc4b0bb1d3d757889010"
-dependencies = [
- "percent-encoding",
- "time",
- "version_check",
-]
-
-[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2181,31 +2160,6 @@ dependencies = [
  "rayon-core",
  "smallvec",
  "zune-inflate",
-]
-
-[[package]]
-name = "fantoccini"
-version = "0.21.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3a6a7a9a454c24453f9807c7f12b37e31ae43f3eb41888ae1f79a9a3e3be3f5"
-dependencies = [
- "base64 0.22.1",
- "cookie 0.18.4",
- "futures-util",
- "http 1.6.0",
- "http-body-util",
- "hyper 1.13.1",
- "hyper-rustls",
- "hyper-tls 0.6.0",
- "hyper-util",
- "mime",
- "openssl",
- "serde",
- "serde_json",
- "time",
- "tokio",
- "url",
- "webdriver",
 ]
 
 [[package]]
@@ -3073,7 +3027,6 @@ dependencies = [
  "http 1.6.0",
  "hyper 1.13.1",
  "hyper-util",
- "log",
  "rustls 0.23.49",
  "rustls-native-certs 0.8.5",
  "tokio",
@@ -5579,17 +5532,17 @@ dependencies = [
 name = "price-commands"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "anyhow",
  "async-trait",
- "base64 0.22.1",
  "bigdecimal",
  "chrono",
- "fantoccini",
+ "imageproc",
+ "itertools 0.14.0",
  "log",
  "serde",
  "serde_json",
  "tearbot-common",
- "tokio",
 ]
 
 [[package]]
@@ -10982,26 +10935,6 @@ checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "webdriver"
-version = "0.50.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "144ab979b12d36d65065635e646549925de229954de2eb3b47459b432a42db71"
-dependencies = [
- "base64 0.21.7",
- "bytes",
- "cookie 0.16.2",
- "http 0.2.12",
- "log",
- "serde",
- "serde_derive",
- "serde_json",
- "thiserror 1.0.69",
- "time",
- "unicode-segmentation",
- "url",
 ]
 
 [[package]]
