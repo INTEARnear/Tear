@@ -27,8 +27,9 @@ use tearbot_common::utils::rpc::{view_at, view_cached_1h};
 use tearbot_common::utils::store::PersistentCachedStore;
 use tearbot_common::utils::tokens::{
     FungibleTokenMetadata, MEME_COOKING_CONTRACT_ID, NEAR_DECIMALS, StringifiedBalance,
-    USDT_DECIMALS, WRAP_NEAR, format_account_id, format_token_amount, format_usd_amount,
-    get_ft_metadata, get_memecooking_finalized_info, get_memecooking_prelaunch_info,
+    TokenDecimals, USDT_DECIMALS, WRAP_NEAR, format_account_id, format_token_amount,
+    format_usd_amount, get_ft_metadata, get_memecooking_finalized_info,
+    get_memecooking_prelaunch_info,
 };
 use tearbot_common::xeon::{TokenScore, XeonBotModule, XeonState};
 
@@ -1082,7 +1083,7 @@ impl FtBuybotComponent {
         let is_buy = token_amount > 0;
         let meta = get_token_metadata(token).await.unwrap();
         let amount_human_readable =
-            token_amount.unsigned_abs() as f64 / 10f64.powi(meta.decimals as i32);
+            token_amount.unsigned_abs() as f64 / 10f64.powi(meta.decimals.get() as i32);
         match self {
             FtBuybotComponent::Emojis {
                 emojis,
@@ -1193,7 +1194,7 @@ impl FtBuybotComponent {
                             let near_price = xeon.get_price_raw(&WRAP_NEAR.parse().unwrap()).await;
                             let total_staked_usd = total_staked_near as f64 * near_price;
                             let fdv = total_staked_usd * 2.0;
-                            fdv / (total_supply as f64 / 10f64.powi(meta.decimals as i32))
+                            fdv / (total_supply as f64 / 10f64.powi(meta.decimals.get() as i32))
                         } else {
                             log::warn!("Failed to get meme info for #{meme_id}");
                             return "💵 *Price:* Error".to_string();
@@ -1361,7 +1362,7 @@ impl FtBuybotComponent {
                 let amount_usd = match token {
                     Token::TokenId(token_id) => {
                         let price_usd = xeon.get_price(token_id).await;
-                        price_usd * (total_supply as f64 / 10f64.powi(meta.decimals as i32))
+                        price_usd * (total_supply as f64 / 10f64.powi(meta.decimals.get() as i32))
                     }
                     Token::MemeCooking(meme_id) => {
                         if let Ok(Some(info)) = get_memecooking_prelaunch_info(*meme_id).await {
@@ -1491,7 +1492,7 @@ impl TokenOrUsdAmount {
                 TokenOrUsdAmount::Usd(amount)
             } else {
                 TokenOrUsdAmount::Token(StringifiedBalance(
-                    (amount * 10f64.powi(meta.decimals as i32)) as u128,
+                    (amount * 10f64.powi(meta.decimals.get() as i32)) as u128,
                 ))
             })
         } else {
@@ -2635,7 +2636,7 @@ impl XeonBotModule for FtBuybotModule {
 
                 let amount_f64 = clean_text.parse::<f64>()
                     .map_err(|_| "Invalid number format".to_string())?;
-                let raw_amount = (amount_f64 * 10f64.powi(decimals as i32)) as u128;
+                let raw_amount = (amount_f64 * 10f64.powi(decimals.get() as i32)) as u128;
                 Ok(raw_amount)
             }.await;
 
@@ -3071,7 +3072,8 @@ Examples:
                                     match subscribed_token.min_amount {
                                         TokenOrUsdAmount::Token(amount) => format!(
                                             "{:.2} {}",
-                                            (amount.0 as f64 / 10f64.powi(meta.decimals as i32)),
+                                            (amount.0 as f64
+                                                / 10f64.powi(meta.decimals.get() as i32)),
                                             token_name
                                         ),
                                         TokenOrUsdAmount::Usd(amount) => format!("${amount:.2}"),
@@ -6950,7 +6952,7 @@ async fn get_token_metadata(token: &Token) -> Result<FungibleTokenMetadata, anyh
             .unwrap_or_else(|| FungibleTokenMetadata {
                 name: "<unknown meme>".to_string(),
                 symbol: "<unknown>".to_string(),
-                decimals: 0,
+                decimals: TokenDecimals::new(0).unwrap(),
                 reference: None,
                 reference_hash: None,
                 spec: "meme-cooking".to_string(),
@@ -6971,7 +6973,7 @@ async fn format_tokens(
             if let Ok(Some(meme_info)) = get_memecooking_prelaunch_info(*meme_id).await {
                 format_token_amount(amount, meme_info.decimals, &meme_info.symbol)
             } else {
-                format_token_amount(amount, 18, "<unknown meme>")
+                format_token_amount(amount, TokenDecimals::new(18).unwrap(), "<unknown meme>")
             }
         }
     }
@@ -7020,5 +7022,5 @@ async fn account_net_worth(account_id: AccountId) -> Option<f64> {
         .filter(|b| b.token.volume_usd_24h > 5_000.0 && b.token.liquidity_usd > 5_000.0)
         .map(|b| b.balance as f64 * b.token.price_usd_raw)
         .sum();
-    Some(balance_usd_raw / 10f64.powi(USDT_DECIMALS as i32))
+    Some(balance_usd_raw / 10f64.powi(USDT_DECIMALS.get() as i32))
 }

@@ -308,7 +308,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                             .await
                             .map(|info| info.total_supply)
                             .unwrap_or_default()
-                            / 10u128.pow(metadata.decimals as u32))
+                            / 10u128.pow(metadata.decimals.get()))
                         .to_string()
                     ),
                     fdv = markdown::escape(&format_usd_amount(
@@ -318,7 +318,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                             .await
                             .map(|info| info.total_supply)
                             .unwrap_or_default()
-                            / 10u128.pow(metadata.decimals as u32)) as f64
+                            / 10u128.pow(metadata.decimals.get())) as f64
                             * self.xeon.get_price(&token_id).await
                     )),
                     circulating_supply = markdown::escape(
@@ -328,7 +328,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                             .await
                             .map(|info| info.circulating_supply)
                             .unwrap_or_default()
-                            / 10u128.pow(metadata.decimals as u32))
+                            / 10u128.pow(metadata.decimals.get()))
                         .to_string()
                     ),
                     market_cap = markdown::escape(&format_usd_amount(
@@ -338,7 +338,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                             .await
                             .map(|info| info.circulating_supply)
                             .unwrap_or_default()
-                            / 10u128.pow(metadata.decimals as u32)) as f64
+                            / 10u128.pow(metadata.decimals.get())) as f64
                             * self.xeon.get_price(&token_id).await
                     )),
                     chart_urls = if let Some(main_pool) = self
@@ -581,7 +581,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                         if let Ok(meta) = get_ft_metadata(&token_id).await {
                             let price = xeon.get_price(&token_id).await;
                             let balance_human_readable =
-                                balance as f64 / 10f64.powi(meta.decimals as i32);
+                                balance as f64 / 10f64.powi(meta.decimals.get() as i32);
                             tokens_with_price.push((
                                 token_id,
                                 balance,

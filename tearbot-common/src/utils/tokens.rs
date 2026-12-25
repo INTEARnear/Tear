@@ -18,14 +18,48 @@ use super::{
     rpc::{view_cached_7d, view_cached_30s},
 };
 
-pub const NEAR_DECIMALS: u32 = 24;
+pub const NEAR_DECIMALS: TokenDecimals = TokenDecimals::new(24).unwrap();
 pub const WRAP_NEAR: &str = "wrap.near";
 pub const USDT_TOKEN: &str = "usdt.tether-token.near";
-pub const USDT_DECIMALS: u32 = 6;
+pub const USDT_DECIMALS: TokenDecimals = TokenDecimals::new(6).unwrap();
 
 pub const SOL_MINT: &str = "So11111111111111111111111111111111111111112";
-pub const SOL_DECIMALS: u32 = 9;
+pub const SOL_DECIMALS: TokenDecimals = TokenDecimals::new(9).unwrap();
 pub const SOL_CONTRACT_ON_NEAR: &str = "22.contract.portalbridge.near";
+
+/// 10 to the power of it always fits into u128
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "u32")]
+pub struct TokenDecimals(u32);
+
+impl TokenDecimals {
+    const MAX: u32 = u128::MAX.ilog10();
+
+    pub const fn new(decimals: u32) -> Option<Self> {
+        if decimals <= Self::MAX {
+            Some(Self(decimals))
+        } else {
+            None
+        }
+    }
+
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+}
+
+impl TryFrom<u32> for TokenDecimals {
+    type Error = anyhow::Error;
+
+    fn try_from(decimals: u32) -> Result<Self, Self::Error> {
+        Self::new(decimals).ok_or_else(|| {
+            anyhow::anyhow!(
+                "Token has {decimals} decimals, the maximum is {}",
+                Self::MAX
+            )
+        })
+    }
+}
 
 pub async fn format_near_amount(amount: FtBalance, price_source: &XeonState) -> String {
     if amount == 0 {
@@ -37,7 +71,7 @@ pub async fn format_near_amount(amount: FtBalance, price_source: &XeonState) -> 
             "{} ({})",
             format_token_amount(amount, NEAR_DECIMALS, "NEAR"),
             format_usd_amount(
-                (amount as f64 / 10u128.pow(NEAR_DECIMALS) as f64)
+                (amount as f64 / 10u128.pow(NEAR_DECIMALS.get()) as f64)
                     * price_source.get_price(&WRAP_NEAR.parse().unwrap()).await,
             )
         )
@@ -64,7 +98,7 @@ pub async fn format_sol_amount(amount: u64, price_source: &XeonState) -> String 
             "{} ({})",
             format_token_amount(amount as u128, SOL_DECIMALS, "SOL"),
             format_usd_amount(
-                (amount as f64 / 10u64.pow(SOL_DECIMALS) as f64)
+                (amount as f64 / 10u64.pow(SOL_DECIMALS.get()) as f64)
                     * price_source
                         .get_price(&SOL_CONTRACT_ON_NEAR.parse().unwrap())
                         .await,
@@ -99,7 +133,8 @@ pub async fn format_tokens(
                             format!(
                                 " ({})",
                                 format_usd_amount(
-                                    (amount as f64 / 10u128.pow(metadata.decimals) as f64) * price,
+                                    (amount as f64 / 10u128.pow(metadata.decimals.get()) as f64)
+                                        * price,
                                 )
                             )
                         } else {
@@ -145,10 +180,11 @@ pub struct FungibleTokenMetadata {
     // pub icon: Option<String>,
     pub reference: Option<String>,
     pub reference_hash: Option<String>,
-    pub decimals: u32,
+    pub decimals: TokenDecimals,
 }
 
-pub fn format_token_amount(amount: FtBalance, decimals: u32, symbol: &str) -> String {
+pub fn format_token_amount(amount: FtBalance, decimals: TokenDecimals, symbol: &str) -> String {
+    let decimals = decimals.get();
     if decimals == 0 {
         return format!("{amount} {symbol}");
     }
@@ -291,7 +327,7 @@ pub struct MemeCookingInfo {
     pub name: String,
     pub symbol: String,
     pub icon: String,
-    pub decimals: u32,
+    pub decimals: TokenDecimals,
     #[serde(with = "dec_format")]
     pub total_supply: FtBalance,
     pub reference: String,
@@ -335,7 +371,7 @@ struct MemeCookingApiMeme {
     end_timestamp_ms: u64,
     name: String,
     symbol: String,
-    decimals: u32,
+    decimals: TokenDecimals,
     #[serde(with = "dec_format")]
     total_supply: FtBalance,
     reference: String,

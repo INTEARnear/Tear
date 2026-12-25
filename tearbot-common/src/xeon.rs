@@ -13,7 +13,7 @@ use crate::{
     tgbot::{BotData, MustAnswerCallbackQuery, TgCallbackContext},
     utils::{
         intear_api::{ApiError, INTEAR_API_WEBSOCKET_URL, Table},
-        tokens::WRAP_NEAR,
+        tokens::{TokenDecimals, WRAP_NEAR},
     },
 };
 
@@ -153,7 +153,7 @@ pub enum TokenScore {
 pub struct TokenPartialMetadata {
     pub name: String,
     pub symbol: String,
-    pub decimals: u32,
+    pub decimals: TokenDecimals,
 }
 
 impl XeonState {
@@ -237,7 +237,7 @@ impl XeonState {
             .read()
             .await
             .get(account_id)
-            .map(|info| info.price_usd_hardcoded / 10f64.powi(info.metadata.decimals as i32))
+            .map(|info| info.price_usd_hardcoded / 10f64.powi(info.metadata.decimals.get() as i32))
     }
 
     pub async fn get_token_info(&self, account_id: &AccountId) -> Option<TokenInfo> {
@@ -439,8 +439,8 @@ async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
                             .collect();
                         let mut new_prices = fields
                             .iter()
-                            .map(|(account_id, token)| {
-                                (account_id.clone(), parse_token_info(token.clone()))
+                            .filter_map(|(account_id, token)| {
+                                Some((account_id.clone(), parse_token_info(token)?))
                             })
                             .collect::<HashMap<_, _>>();
                         let wrap_near_info = new_prices[&wrap_near].clone();
@@ -463,7 +463,10 @@ async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
                     )])
                 });
                 token.extend(changed_fields);
-                let info = parse_token_info(token.clone());
+                let Some(info) = parse_token_info(token) else {
+                    prices.remove(&account_id);
+                    continue;
+                };
                 if account_id == wrap_near {
                     prices.insert(near.clone(), info.clone());
                 }
@@ -479,9 +482,13 @@ async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
     }
 }
 
-fn parse_token_info(fields: serde_json::Map<String, serde_json::Value>) -> TokenInfo {
-    serde_json::from_value(serde_json::Value::Object(fields))
-        .expect("Failed to parse Intear API token")
+/// `None` for a token that can't be used here, so that it doesn't affect the other ones
+pub(crate) fn parse_token_info(
+    fields: &serde_json::Map<String, serde_json::Value>,
+) -> Option<TokenInfo> {
+    serde_json::from_value(serde_json::Value::Object(fields.clone()))
+        .inspect_err(|err| log::error!("Failed to parse Intear API token {fields:?}: {err:?}"))
+        .ok()
 }
 
 pub trait Resource: 'static {

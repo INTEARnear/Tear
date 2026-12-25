@@ -409,7 +409,7 @@ impl XeonBotModule for TipBotModule {
                         };
 
                         let Some(raw_amount) = ToPrimitive::to_u128(
-                            &(amount_bd * BigDecimal::from(10u128.pow(decimals))),
+                            &(amount_bd * BigDecimal::from(10u128.pow(decimals.get()))),
                         ) else {
                             return Ok(());
                         };

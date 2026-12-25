@@ -610,8 +610,10 @@ impl XeonBotModule for HouseOfStakeModule {
                             .await?;
                         return Ok(());
                     }
-                    ToPrimitive::to_u128(&(amount * BigDecimal::from(10u128.pow(NEAR_DECIMALS))))
-                        .unwrap_or_default()
+                    ToPrimitive::to_u128(
+                        &(amount * BigDecimal::from(10u128.pow(NEAR_DECIMALS.get()))),
+                    )
+                    .unwrap_or_default()
                 } else {
                     let message = "Invalid amount format\\. Please enter a valid number \\(e\\.g\\. 100, or 6\\.7 NEAR\\), or /disable to turn off\\.".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(

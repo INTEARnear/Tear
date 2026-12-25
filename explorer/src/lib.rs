@@ -1043,7 +1043,7 @@ Tx: {tx_links}
                     if let Ok(meta) = get_ft_metadata(&token_id).await {
                         let price = bot.xeon().get_price(&token_id).await;
                         let balance_human_readable =
-                            balance as f64 / 10f64.powi(meta.decimals as i32);
+                            balance as f64 / 10f64.powi(meta.decimals.get() as i32);
                         tokens_with_price.push((token_id, balance, balance_human_readable * price));
                     }
                 }

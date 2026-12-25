@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::requests::get_reqwest_client;
 use super::tokens::WRAP_NEAR;
 use crate::near_utils::{FtBalance, dec_format};
-use crate::xeon::TokenInfo;
+use crate::xeon::{TokenInfo, parse_token_info};
 
 pub const INTEAR_API_URL: &str = "https://api.intea.rs";
 pub const INTEAR_API_WEBSOCKET_URL: &str = "wss://api.intea.rs/ws";
@@ -61,7 +61,7 @@ pub struct UserTokenBalance {
 
 /// An account's balances from `sources`, failing if any of them couldn't be read. Cached by the
 /// API for about a second, so use RPC for anything that becomes a transaction amount or checks a
-/// transaction result.
+/// transaction result. Tokens that [`parse_token_info`] can't parse are left out.
 pub async fn get_user_balances(
     account_id: &AccountId,
     sources: &[BalanceSource],
@@ -102,30 +102,34 @@ pub async fn get_user_balances(
     }
     let tokens = response
         .tokens
-        .into_objects::<TokenInfo>()?
-        .into_iter()
-        .map(|token| (token.account_id.clone(), token))
-        .collect::<HashMap<_, _>>();
+        .into_objects::<serde_json::Map<String, Value>>()?
+        .iter()
+        .map(|fields| {
+            let account_id = AccountId::deserialize(&fields["account_id"])?;
+            Ok((account_id, parse_token_info(fields)))
+        })
+        .collect::<Result<HashMap<_, _>, serde_json::Error>>()?;
     response
         .balances
         .into_objects::<BalanceRow>()?
         .into_iter()
-        .map(|row| {
+        .filter_map(|row| {
             let token_with_info = if row.source == BalanceSource::Native {
                 WRAP_NEAR.parse().unwrap()
             } else {
                 row.token.clone()
             };
-            let mut token = tokens
-                .get(&token_with_info)
-                .cloned()
-                .ok_or_else(|| anyhow::anyhow!("No token info for {token_with_info}"))?;
+            let mut token = match tokens.get(&token_with_info) {
+                Some(Some(token)) => token.clone(),
+                Some(None) => return None,
+                None => return Some(Err(anyhow::anyhow!("No token info for {token_with_info}"))),
+            };
             token.account_id = row.token;
-            Ok(UserTokenBalance {
+            Some(Ok(UserTokenBalance {
                 token,
                 balance: row.balance,
                 source: row.source,
-            })
+            }))
         })
         .collect()
 }

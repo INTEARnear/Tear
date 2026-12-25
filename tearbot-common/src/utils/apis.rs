@@ -9,7 +9,7 @@ use crate::{
     near_utils::FtBalance,
     tgbot::BotData,
     utils::ai::Model,
-    xeon::{TokenInfo, TokenPartialMetadata, TokenScore},
+    xeon::{TokenInfo, TokenPartialMetadata, TokenScore, parse_token_info},
 };
 
 use std::time::Duration;
@@ -280,8 +280,9 @@ async fn get_search_results(
         )?;
         Ok(get_cached_1h::<Table>(url.as_str())
             .await?
-            .into_objects::<TokenInfo>()?
-            .into_iter()
+            .into_objects::<serde_json::Map<String, serde_json::Value>>()?
+            .iter()
+            .filter_map(parse_token_info)
             .map(PartialTokenInfo::from)
             .collect())
     }

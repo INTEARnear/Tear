@@ -1116,7 +1116,7 @@ async fn get_price_message(token: AccountId, xeon: &XeonState) -> String {
     let Some(token_info) = xeon.get_token_info(&token).await else {
         return "An error occurred".to_string();
     };
-    let total_supply = token_info.total_supply / 10u128.pow(token_info.metadata.decimals);
+    let total_supply = token_info.total_supply / 10u128.pow(token_info.metadata.decimals.get());
     let fdv = total_supply as f64 * price_now;
     format!(
         "*{token_name}* price: {price}
