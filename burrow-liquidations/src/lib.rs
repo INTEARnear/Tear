@@ -147,9 +147,10 @@ impl BurrowLiquidationsModule {
                             let buttons = if chat_id.is_user() {
                                 vec![vec![InlineKeyboardButton::callback(
                                     "✏️ Edit accounts",
-                                    bot.to_callback_data(&TgCommand::BurrowLiquidationsSettings(
+                                    bot.to_callback_data(
+                                        &TgCommand::BurrowLiquidationsSettings(chat_id),
                                         chat_id,
-                                    ))
+                                    )
                                     .await,
                                 )]]
                             } else {
@@ -292,9 +293,10 @@ impl XeonBotModule for BurrowLiquidationsModule {
                     let message = "Invalid account ID\\. Try again\\.".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::BurrowLiquidationsSettings(
-                            target_chat_id,
-                        ))
+                        bot.to_callback_data(
+                            &TgCommand::BurrowLiquidationsSettings(target_chat_id),
+                            user_id,
+                        )
                         .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -308,10 +310,13 @@ impl XeonBotModule for BurrowLiquidationsModule {
                         user_id,
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::BurrowLiquidationsAddAccountConfirm(
-                            target_chat_id,
-                            account_id,
-                        ))
+                        &bot.to_callback_data(
+                            &TgCommand::BurrowLiquidationsAddAccountConfirm(
+                                target_chat_id,
+                                account_id,
+                            ),
+                            user_id,
+                        )
                         .await,
                     ),
                     &mut None,
@@ -370,7 +375,6 @@ impl XeonBotModule for BurrowLiquidationsModule {
                 let mut buttons = vec![vec![InlineKeyboardButton::callback(
                     "🗑 Remove all",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::BurrowLiquidationsRemoveAll(target_chat_id))
                         .await,
                 )]];
@@ -379,7 +383,6 @@ impl XeonBotModule for BurrowLiquidationsModule {
                     account_buttons.push(InlineKeyboardButton::callback(
                         format!("🗑 {account_id}"),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::BurrowLiquidationsRemove(
                                 target_chat_id,
                                 account_id.clone(),
@@ -397,14 +400,12 @@ impl XeonBotModule for BurrowLiquidationsModule {
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "➕ Add an account",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::BurrowLiquidationsAddAccount(target_chat_id))
                         .await,
                 )]);
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::ChatSettings(target_chat_id))
                         .await,
                 )]);
@@ -438,7 +439,6 @@ impl XeonBotModule for BurrowLiquidationsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::BurrowLiquidationsSettings(
                                 target_chat_id,
                             ))
@@ -475,7 +475,6 @@ impl XeonBotModule for BurrowLiquidationsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::BurrowLiquidationsSettings(
                                 target_chat_id,
                             ))
@@ -495,7 +494,6 @@ impl XeonBotModule for BurrowLiquidationsModule {
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::BurrowLiquidationsSettings(target_chat_id))
                         .await,
                 )]];
@@ -544,7 +542,6 @@ impl XeonBotModule for BurrowLiquidationsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::BurrowLiquidationsSettings(
                                 target_chat_id,
                             ))

@@ -106,17 +106,15 @@ pub async fn open_main(
             } else {
                 "🤖 Mode: Running"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetDebugMode(
-                    target_chat_id,
-                    !chat_config.debug_mode,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetDebugMode(
+                target_chat_id,
+                !chat_config.debug_mode,
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             format!("👤 Moderator Chat: {moderator_chat_name}"),
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorRequestModeratorChat(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorRequestModeratorChat(target_chat_id))
                 .await,
         )],
         vec![InlineKeyboardButton::callback(
@@ -125,31 +123,27 @@ pub async fn open_main(
             } else {
                 "🔊 Sends deletion messages"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetSilent(
-                    target_chat_id,
-                    !chat_config.silent,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetSilent(
+                target_chat_id,
+                !chat_config.silent,
+            ))
+            .await,
         )],
         vec![
             InlineKeyboardButton::callback(
                 "⚙️ Non-AI Settings",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorSettings(target_chat_id))
+                ctx.to_callback_data(&TgCommand::AiModeratorSettings(target_chat_id))
                     .await,
             ),
             InlineKeyboardButton::callback(
                 "✨ AI Settings",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
+                ctx.to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
                     .await,
             ),
         ],
         vec![InlineKeyboardButton::callback(
             "✏️ Set Message",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetMessage(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorSetMessage(target_chat_id))
                 .await,
         )],
         vec![InlineKeyboardButton::url(
@@ -162,29 +156,25 @@ pub async fn open_main(
             } else {
                 "❌ Disabled"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetEnabled(
-                    target_chat_id,
-                    !chat_config.enabled,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetEnabled(
+                target_chat_id,
+                !chat_config.enabled,
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             "🍥 Test",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorTest(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorTest(target_chat_id))
                 .await,
         )],
         vec![InlineKeyboardButton::callback(
             "💳 Billing",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorBilling(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorBilling(target_chat_id))
                 .await,
         )],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::ChatSettings(target_chat_id.into()))
+            ctx.to_callback_data(&TgCommand::ChatSettings(target_chat_id.into()))
                 .await,
         )],
     ];
@@ -193,8 +183,7 @@ pub async fn open_main(
             0,
             vec![InlineKeyboardButton::callback(
                 "❗️ Add Bot as Admin",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorAddAsAdmin(target_chat_id))
+                ctx.to_callback_data(&TgCommand::AiModeratorAddAsAdmin(target_chat_id))
                     .await,
             )],
         );
@@ -253,32 +242,29 @@ Message that appears when a message is deleted:
     let buttons = vec![
         vec![InlineKeyboardButton::callback(
             "⌨ Enter New Prompt",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetPrompt(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorSetPrompt(target_chat_id))
                 .await,
         )],
         vec![
             InlineKeyboardButton::callback(
                 "✨ Edit Prompt",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorEditPrompt(target_chat_id))
+                ctx.to_callback_data(&TgCommand::AiModeratorEditPrompt(target_chat_id))
                     .await,
             ),
             InlineKeyboardButton::callback(
                 "⚙️ Setup Prompt",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructor(PromptBuilder {
-                        chat_id: target_chat_id,
-                        is_near: None,
-                        links: None,
-                        price_talk: None,
-                        scam: None,
-                        ask_dm: None,
-                        profanity: None,
-                        nsfw: None,
-                        other: None,
-                    }))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructor(PromptBuilder {
+                    chat_id: target_chat_id,
+                    is_near: None,
+                    links: None,
+                    price_talk: None,
+                    scam: None,
+                    ask_dm: None,
+                    profanity: None,
+                    nsfw: None,
+                    other: None,
+                }))
+                .await,
             ),
         ],
         vec![
@@ -291,17 +277,16 @@ Message that appears when a message is deleted:
                         .unwrap_or(&ModerationAction::Ban)
                         .name()
                 ),
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorSetAction(
-                        target_chat_id,
-                        ModerationJudgement::Harmful,
-                        chat_config
-                            .actions
-                            .get(&ModerationJudgement::Harmful)
-                            .unwrap_or(&ModerationAction::Ban)
-                            .next(),
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorSetAction(
+                    target_chat_id,
+                    ModerationJudgement::Harmful,
+                    chat_config
+                        .actions
+                        .get(&ModerationJudgement::Harmful)
+                        .unwrap_or(&ModerationAction::Ban)
+                        .next(),
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 format!(
@@ -312,17 +297,16 @@ Message that appears when a message is deleted:
                         .unwrap_or(&ModerationAction::Ban)
                         .name()
                 ),
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorSetAction(
-                        target_chat_id,
-                        ModerationJudgement::Suspicious,
-                        chat_config
-                            .actions
-                            .get(&ModerationJudgement::Suspicious)
-                            .unwrap_or(&ModerationAction::Ban)
-                            .next(),
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorSetAction(
+                    target_chat_id,
+                    ModerationJudgement::Suspicious,
+                    chat_config
+                        .actions
+                        .get(&ModerationJudgement::Suspicious)
+                        .unwrap_or(&ModerationAction::Ban)
+                        .next(),
+                ))
+                .await,
             ),
         ],
         vec![InlineKeyboardButton::callback(
@@ -334,17 +318,16 @@ Message that appears when a message is deleted:
                     .unwrap_or(&ModerationAction::Delete(true))
                     .name()
             ),
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetAction(
-                    target_chat_id,
-                    ModerationJudgement::Inform,
-                    chat_config
-                        .actions
-                        .get(&ModerationJudgement::Inform)
-                        .unwrap_or(&ModerationAction::Delete(true))
-                        .next(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetAction(
+                target_chat_id,
+                ModerationJudgement::Inform,
+                chat_config
+                    .actions
+                    .get(&ModerationJudgement::Inform)
+                    .unwrap_or(&ModerationAction::Delete(true))
+                    .next(),
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             format!(
@@ -355,14 +338,12 @@ Message that appears when a message is deleted:
                     format!("only first {first_messages}")
                 }
             ),
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorFirstMessages(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorFirstMessages(target_chat_id))
                 .await,
         )],
         vec![InlineKeyboardButton::callback(
             format!("🤖 Model: {}", chat_config.model.name()),
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorRotateModel(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorRotateModel(target_chat_id))
                 .await,
         )],
         vec![InlineKeyboardButton::callback(
@@ -371,17 +352,15 @@ Message that appears when a message is deleted:
             } else {
                 "❌ AI: Disabled"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetAiEnabled(
-                    target_chat_id,
-                    !chat_config.ai_enabled,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetAiEnabled(
+                target_chat_id,
+                !chat_config.ai_enabled,
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModerator(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModerator(target_chat_id))
                 .await,
         )],
     ];
@@ -430,12 +409,11 @@ pub async fn open_non_ai(
             } else {
                 "❌ Allowing mostly emoji"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetBlockMostlyEmojiMessages(
-                    target_chat_id,
-                    !chat_config.block_mostly_emoji_messages,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetBlockMostlyEmojiMessages(
+                target_chat_id,
+                !chat_config.block_mostly_emoji_messages,
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             if chat_config.block_forwarded_stories {
@@ -443,12 +421,11 @@ pub async fn open_non_ai(
             } else {
                 "❌ Allowing forwarded stories"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetBlockForwardedStories(
-                    target_chat_id,
-                    !chat_config.block_forwarded_stories,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetBlockForwardedStories(
+                target_chat_id,
+                !chat_config.block_forwarded_stories,
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             if chat_config.delete_join_leave_messages {
@@ -456,12 +433,11 @@ pub async fn open_non_ai(
             } else {
                 "❌ Not deleting join/leave"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetDeleteJoinLeave(
-                    target_chat_id,
-                    !chat_config.delete_join_leave_messages,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetDeleteJoinLeave(
+                target_chat_id,
+                !chat_config.delete_join_leave_messages,
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             if chat_config.mute_impersonators {
@@ -469,12 +445,11 @@ pub async fn open_non_ai(
             } else {
                 "❌ Not muting impersonators"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetMuteImpersonators(
-                    target_chat_id,
-                    !chat_config.mute_impersonators,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetMuteImpersonators(
+                target_chat_id,
+                !chat_config.mute_impersonators,
+            ))
+            .await,
         )],
         vec![
             InlineKeyboardButton::callback(
@@ -483,12 +458,11 @@ pub async fn open_non_ai(
                 } else {
                     "❌ /ban"
                 },
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorSetBanCommand(
-                        target_chat_id,
-                        !chat_config.ban_command,
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorSetBanCommand(
+                    target_chat_id,
+                    !chat_config.ban_command,
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 if chat_config.del_command {
@@ -496,12 +470,11 @@ pub async fn open_non_ai(
                 } else {
                     "❌ /del"
                 },
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorSetDelCommand(
-                        target_chat_id,
-                        !chat_config.del_command,
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorSetDelCommand(
+                    target_chat_id,
+                    !chat_config.del_command,
+                ))
+                .await,
             ),
         ],
         vec![
@@ -511,12 +484,11 @@ pub async fn open_non_ai(
                 } else {
                     "❌ /mute"
                 },
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorSetMuteCommand(
-                        target_chat_id,
-                        !chat_config.mute_command,
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorSetMuteCommand(
+                    target_chat_id,
+                    !chat_config.mute_command,
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 if chat_config.report_command {
@@ -524,12 +496,11 @@ pub async fn open_non_ai(
                 } else {
                     "❌ /report"
                 },
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorSetReportCommand(
-                        target_chat_id,
-                        !chat_config.report_command,
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorSetReportCommand(
+                    target_chat_id,
+                    !chat_config.report_command,
+                ))
+                .await,
             ),
         ],
         vec![InlineKeyboardButton::callback(
@@ -538,12 +509,11 @@ pub async fn open_non_ai(
             } else {
                 "❌ Not muting flood"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetMuteFlood(
-                    target_chat_id,
-                    !chat_config.mute_flood,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetMuteFlood(
+                target_chat_id,
+                !chat_config.mute_flood,
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             if chat_config.greeting.is_some() {
@@ -551,8 +521,7 @@ pub async fn open_non_ai(
             } else {
                 "❌ Welcome Message"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetGreeting(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorSetGreeting(target_chat_id))
                 .await,
         )],
         vec![InlineKeyboardButton::callback(
@@ -561,23 +530,20 @@ pub async fn open_non_ai(
             } else {
                 "❌ Links Allowed"
             },
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetBlockLinks(
-                    target_chat_id,
-                    !chat_config.block_links,
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorSetBlockLinks(
+                target_chat_id,
+                !chat_config.block_links,
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             format!("🚫 Word blocklist: {}", chat_config.word_blocklist.len()),
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(target_chat_id, 0))
+            ctx.to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(target_chat_id, 0))
                 .await,
         )],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModerator(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModerator(target_chat_id))
                 .await,
         )],
     ];
@@ -596,8 +562,7 @@ pub async fn handle_test_message_button(
     let message = "Enter the message, and I'll tell you what would be done";
     let buttons = vec![vec![InlineKeyboardButton::callback(
         "⬅️ Cancel",
-        ctx.bot()
-            .to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
+        ctx.to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
             .await,
     )]];
     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -667,7 +632,7 @@ pub async fn handle_test_message_input(
             let message = "Failed to moderate the message".to_string();
             let buttons = vec![vec![InlineKeyboardButton::callback(
                 "⬅️ Back",
-                bot.to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
+                bot.to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id), user_id)
                     .await,
             )]];
             let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -695,7 +660,7 @@ pub async fn handle_test_message_input(
         );
         let buttons = vec![vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            bot.to_callback_data(&TgCommand::AiModerator(target_chat_id))
+            bot.to_callback_data(&TgCommand::AiModerator(target_chat_id), user_id)
                 .await,
         )]];
         let reply_markup = InlineKeyboardMarkup::new(buttons);

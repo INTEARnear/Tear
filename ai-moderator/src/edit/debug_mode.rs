@@ -30,16 +30,14 @@ pub async fn handle_button(
             let buttons = vec![
                 vec![InlineKeyboardButton::callback(
                     "👤 Set Moderator Chat",
-                    ctx.bot()
-                        .to_callback_data(&TgCommand::AiModeratorRequestModeratorChat(
-                            target_chat_id,
-                        ))
-                        .await,
+                    ctx.to_callback_data(&TgCommand::AiModeratorRequestModeratorChat(
+                        target_chat_id,
+                    ))
+                    .await,
                 )],
                 vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
-                    ctx.bot()
-                        .to_callback_data(&TgCommand::AiModerator(target_chat_id))
+                    ctx.to_callback_data(&TgCommand::AiModerator(target_chat_id))
                         .await,
                 )],
             ];

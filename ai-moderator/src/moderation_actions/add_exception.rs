@@ -45,14 +45,12 @@ pub async fn handle_button(
     let buttons: Vec<Vec<InlineKeyboardButton>> = vec![
         vec![InlineKeyboardButton::callback(
             "✨ Enter what to allow",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorEditPrompt(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorEditPrompt(target_chat_id))
                 .await,
         )],
         vec![InlineKeyboardButton::callback(
             "⌨️ Enter the new prompt",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorSetPrompt(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorSetPrompt(target_chat_id))
                 .await,
         )],
     ];
@@ -106,24 +104,21 @@ The AI Moderator can't flag for review, update its model, or do anything other t
                 for option in response.options.iter() {
                     buttons.push(vec![InlineKeyboardButton::callback(
                         option.short_button.clone(),
-                        ctx.bot()
-                            .to_callback_data(&TgCommand::AiModeratorSetPromptConfirm(
-                                target_chat_id,
-                                option.rewritten_prompt.clone(),
-                            ))
-                            .await,
+                        ctx.to_callback_data(&TgCommand::AiModeratorSetPromptConfirm(
+                            target_chat_id,
+                            option.rewritten_prompt.clone(),
+                        ))
+                        .await,
                     )]);
                 }
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "✨ Enter what to allow",
-                    ctx.bot()
-                        .to_callback_data(&TgCommand::AiModeratorEditPrompt(target_chat_id))
+                    ctx.to_callback_data(&TgCommand::AiModeratorEditPrompt(target_chat_id))
                         .await,
                 )]);
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⌨️ Enter the new prompt",
-                    ctx.bot()
-                        .to_callback_data(&TgCommand::AiModeratorSetPrompt(target_chat_id))
+                    ctx.to_callback_data(&TgCommand::AiModeratorSetPrompt(target_chat_id))
                         .await,
                 )]);
                 let suggestions = response

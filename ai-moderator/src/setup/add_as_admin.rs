@@ -74,7 +74,7 @@ pub async fn handle_input(
             );
             let buttons = vec![vec![InlineKeyboardButton::callback(
                 "⬅️ Cancel",
-                bot.to_callback_data(&TgCommand::CancelChat).await,
+                bot.to_callback_data(&TgCommand::CancelChat, user_id).await,
             )]];
             let reply_markup = InlineKeyboardMarkup::new(buttons);
             bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -84,7 +84,7 @@ pub async fn handle_input(
         let message = "Please use the 'Find the chat' button".to_string();
         let buttons = vec![vec![InlineKeyboardButton::callback(
             "⬅️ Cancel",
-            bot.to_callback_data(&TgCommand::CancelChat).await,
+            bot.to_callback_data(&TgCommand::CancelChat, user_id).await,
         )]];
         let reply_markup = InlineKeyboardMarkup::new(buttons);
         bot.send_text_message(chat_id.into(), message, reply_markup)

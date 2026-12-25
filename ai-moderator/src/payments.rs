@@ -108,14 +108,12 @@ Next charge: {next_charge}
     let buttons = vec![
         vec![InlineKeyboardButton::callback(
             "Top Up Credits",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorTopUp(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModeratorTopUp(target_chat_id))
                 .await,
         )],
         vec![InlineKeyboardButton::callback(
             "Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModerator(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModerator(target_chat_id))
                 .await,
         )],
     ];
@@ -160,8 +158,7 @@ Select the amount of credits to purchase\.
             let stars = usd_to_stars(credits as f64);
             btn_row.push(InlineKeyboardButton::callback(
                 format!("{credits} credits ({stars} Stars)"),
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorTopUpAmount(target_chat_id, credits))
+                ctx.to_callback_data(&TgCommand::AiModeratorTopUpAmount(target_chat_id, credits))
                     .await,
             ));
         }
@@ -169,8 +166,7 @@ Select the amount of credits to purchase\.
     }
     buttons.push(vec![InlineKeyboardButton::callback(
         "Back",
-        ctx.bot()
-            .to_callback_data(&TgCommand::AiModeratorBilling(target_chat_id))
+        ctx.to_callback_data(&TgCommand::AiModeratorBilling(target_chat_id))
             .await,
     )]);
 

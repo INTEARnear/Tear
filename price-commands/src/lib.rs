@@ -176,7 +176,7 @@ impl XeonBotModule for PriceCommandsModule {
                         user_id,
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::PriceCommandsDMPriceCommand)
+                        &bot.to_callback_data(&TgCommand::PriceCommandsDMPriceCommand, user_id)
                             .await,
                     ),
                     &mut None,
@@ -220,7 +220,7 @@ impl XeonBotModule for PriceCommandsModule {
                         user_id,
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::PriceCommandsDMChartCommand)
+                        &bot.to_callback_data(&TgCommand::PriceCommandsDMChartCommand, user_id)
                             .await,
                     ),
                     &mut None,
@@ -349,7 +349,72 @@ impl XeonBotModule for PriceCommandsModule {
                         "No tokens found\\. Try entering the token contract address".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
+                        bot.to_callback_data(
+                            &TgCommand::PriceCommandsChatSettings(target_chat_id),
+                            user_id,
+                        )
+                        .await,
+                    )]];
+                    let reply_markup = InlineKeyboardMarkup::new(buttons);
+                    bot.send_text_message(chat_id.into(), message, reply_markup)
+                        .await?;
+                    return Ok(());
+                }
+                let mut buttons = Vec::new();
+                for token in search_results {
+                    buttons.push(vec![InlineKeyboardButton::callback(
+                        format!(
+                            "{}{} ({})",
+                            match token.reputation {
+                                TokenScore::NotFake | TokenScore::Reputable => "✅ ",
+                                _ => "",
+                            },
+                            token.metadata.symbol,
+                            if token.account_id.len() > 25 {
+                                token.account_id.as_str()[..(25 - 3)]
+                                    .trim_end_matches('.')
+                                    .to_string()
+                                    + "…"
+                            } else {
+                                token.account_id.to_string()
+                            }
+                        ),
+                        bot.to_callback_data(
+                            &TgCommand::PriceCommandsSetTokenConfirm(
+                                target_chat_id,
+                                token.account_id,
+                            ),
+                            user_id,
+                        )
+                        .await,
+                    )]);
+                }
+                buttons.push(vec![InlineKeyboardButton::callback(
+                    "⬅️ Cancel",
+                    bot.to_callback_data(
+                        &TgCommand::PriceCommandsChatSettings(target_chat_id),
+                        user_id,
+                    )
+                    .await,
+                )]);
+                let reply_markup = InlineKeyboardMarkup::new(buttons);
+                let message =
+                    "Choose the token you want to choose, or enter the token again".to_string();
+                bot.send_text_message(chat_id.into(), message, reply_markup)
+                    .await?;
+            }
+            MessageCommand::PriceCommandsDMPriceCommand => {
+                if !chat_id.is_user() {
+                    return Ok(());
+                }
+                let search_results =
+                    search_token(text, 3, true, message.photo(), bot, false).await?;
+                if search_results.is_empty() {
+                    let message =
+                        "No tokens found\\. Try entering the token contract address".to_string();
+                    let buttons = vec![vec![InlineKeyboardButton::callback(
+                        "⬅️ Cancel",
+                        bot.to_callback_data(&TgCommand::OpenMainMenu, user_id)
                             .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -376,70 +441,17 @@ impl XeonBotModule for PriceCommandsModule {
                                 token.account_id.to_string()
                             }
                         ),
-                        bot.to_callback_data(&TgCommand::PriceCommandsSetTokenConfirm(
-                            target_chat_id,
-                            token.account_id,
-                        ))
+                        bot.to_callback_data(
+                            &TgCommand::PriceCommandsDMPriceCommandToken(token.account_id),
+                            user_id,
+                        )
                         .await,
                     )]);
                 }
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
-                    bot.to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
+                    bot.to_callback_data(&TgCommand::OpenMainMenu, user_id)
                         .await,
-                )]);
-                let reply_markup = InlineKeyboardMarkup::new(buttons);
-                let message =
-                    "Choose the token you want to choose, or enter the token again".to_string();
-                bot.send_text_message(chat_id.into(), message, reply_markup)
-                    .await?;
-            }
-            MessageCommand::PriceCommandsDMPriceCommand => {
-                if !chat_id.is_user() {
-                    return Ok(());
-                }
-                let search_results =
-                    search_token(text, 3, true, message.photo(), bot, false).await?;
-                if search_results.is_empty() {
-                    let message =
-                        "No tokens found\\. Try entering the token contract address".to_string();
-                    let buttons = vec![vec![InlineKeyboardButton::callback(
-                        "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::OpenMainMenu).await,
-                    )]];
-                    let reply_markup = InlineKeyboardMarkup::new(buttons);
-                    bot.send_text_message(chat_id.into(), message, reply_markup)
-                        .await?;
-                    return Ok(());
-                }
-                let mut buttons = Vec::new();
-                for token in search_results {
-                    buttons.push(vec![InlineKeyboardButton::callback(
-                        format!(
-                            "{}{} ({})",
-                            match token.reputation {
-                                TokenScore::NotFake | TokenScore::Reputable => "✅ ",
-                                _ => "",
-                            },
-                            token.metadata.symbol,
-                            if token.account_id.len() > 25 {
-                                token.account_id.as_str()[..(25 - 3)]
-                                    .trim_end_matches('.')
-                                    .to_string()
-                                    + "…"
-                            } else {
-                                token.account_id.to_string()
-                            }
-                        ),
-                        bot.to_callback_data(&TgCommand::PriceCommandsDMPriceCommandToken(
-                            token.account_id,
-                        ))
-                        .await,
-                    )]);
-                }
-                buttons.push(vec![InlineKeyboardButton::callback(
-                    "⬅️ Cancel",
-                    bot.to_callback_data(&TgCommand::OpenMainMenu).await,
                 )]);
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 let message =
@@ -458,7 +470,8 @@ impl XeonBotModule for PriceCommandsModule {
                         "No tokens found\\. Try entering the token contract address".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::OpenMainMenu).await,
+                        bot.to_callback_data(&TgCommand::OpenMainMenu, user_id)
+                            .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -484,15 +497,17 @@ impl XeonBotModule for PriceCommandsModule {
                                 token.account_id.to_string()
                             }
                         ),
-                        bot.to_callback_data(&TgCommand::PriceCommandsDMChartCommandToken(
-                            token.account_id,
-                        ))
+                        bot.to_callback_data(
+                            &TgCommand::PriceCommandsDMChartCommandToken(token.account_id),
+                            user_id,
+                        )
                         .await,
                     )]);
                 }
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
-                    bot.to_callback_data(&TgCommand::OpenMainMenu).await,
+                    bot.to_callback_data(&TgCommand::OpenMainMenu, user_id)
+                        .await,
                 )]);
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 let message =
@@ -559,7 +574,6 @@ impl XeonBotModule for PriceCommandsModule {
                         })
                         .to_string(),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsSetToken(target_chat_id))
                             .await,
                     )],
@@ -574,7 +588,6 @@ impl XeonBotModule for PriceCommandsModule {
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&if chat_config.price_command_enabled {
                                     TgCommand::PriceCommandsDisableTokenCommand(target_chat_id)
                                 } else {
@@ -592,7 +605,6 @@ impl XeonBotModule for PriceCommandsModule {
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&if chat_config.chart_command_enabled {
                                     TgCommand::PriceCommandsDisableChartCommand(target_chat_id)
                                 } else {
@@ -612,7 +624,6 @@ impl XeonBotModule for PriceCommandsModule {
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&if chat_config.ca_command_enabled {
                                     TgCommand::PriceCommandsDisableCaCommand(target_chat_id)
                                 } else {
@@ -623,7 +634,6 @@ impl XeonBotModule for PriceCommandsModule {
                         InlineKeyboardButton::callback(
                             "⬅️ Back",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::ChatSettings(target_chat_id))
                                 .await,
                         ),
@@ -645,7 +655,6 @@ impl XeonBotModule for PriceCommandsModule {
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
                         .await,
                 )]];
@@ -695,7 +704,6 @@ impl XeonBotModule for PriceCommandsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
                             .await,
                     ),
@@ -733,7 +741,6 @@ impl XeonBotModule for PriceCommandsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
                             .await,
                     ),
@@ -771,7 +778,6 @@ impl XeonBotModule for PriceCommandsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
                             .await,
                     ),
@@ -809,7 +815,6 @@ impl XeonBotModule for PriceCommandsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
                             .await,
                     ),
@@ -847,7 +852,6 @@ impl XeonBotModule for PriceCommandsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
                             .await,
                     ),
@@ -885,7 +889,6 @@ impl XeonBotModule for PriceCommandsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
                             .await,
                     ),
@@ -923,7 +926,6 @@ impl XeonBotModule for PriceCommandsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
                             .await,
                     ),
@@ -945,10 +947,7 @@ impl XeonBotModule for PriceCommandsModule {
                 let message = "Enter the token you want to get the price for".to_string();
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
-                    context
-                        .bot()
-                        .to_callback_data(&TgCommand::OpenMainMenu)
-                        .await,
+                    context.to_callback_data(&TgCommand::OpenMainMenu).await,
                 )]];
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 context
@@ -986,10 +985,7 @@ impl XeonBotModule for PriceCommandsModule {
                 let message = "Enter the token you want to get the price chart for".to_string();
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
-                    context
-                        .bot()
-                        .to_callback_data(&TgCommand::OpenMainMenu)
-                        .await,
+                    context.to_callback_data(&TgCommand::OpenMainMenu).await,
                 )]];
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 context

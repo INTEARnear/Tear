@@ -575,8 +575,11 @@ impl XeonBotModule for HouseOfStakeModule {
                             user_id,
                             chat_id,
                             None,
-                            &bot.to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
-                                .await,
+                            &bot.to_callback_data(
+                                &TgCommand::HouseOfStakeSettings(target_chat_id),
+                                user_id,
+                            )
+                            .await,
                         ),
                         &mut None,
                     )
@@ -596,8 +599,11 @@ impl XeonBotModule for HouseOfStakeModule {
                             "Invalid amount\\. Please enter a positive number\\.".to_string();
                         let buttons = vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
-                                .await,
+                            bot.to_callback_data(
+                                &TgCommand::HouseOfStakeSettings(target_chat_id),
+                                user_id,
+                            )
+                            .await,
                         )]];
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
                         bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -610,8 +616,11 @@ impl XeonBotModule for HouseOfStakeModule {
                     let message = "Invalid amount format\\. Please enter a valid number \\(e\\.g\\. 100, or 6\\.7 NEAR\\), or /disable to turn off\\.".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
-                            .await,
+                        bot.to_callback_data(
+                            &TgCommand::HouseOfStakeSettings(target_chat_id),
+                            user_id,
+                        )
+                        .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -625,10 +634,13 @@ impl XeonBotModule for HouseOfStakeModule {
                         user_id,
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::HouseOfStakeSetVoteAmountConfirm(
-                            target_chat_id,
-                            near_amount,
-                        ))
+                        &bot.to_callback_data(
+                            &TgCommand::HouseOfStakeSetVoteAmountConfirm(
+                                target_chat_id,
+                                near_amount,
+                            ),
+                            user_id,
+                        )
                         .await,
                     ),
                     &mut None,
@@ -710,7 +722,6 @@ Configure which types of notifications you want to receive:"
                     vec![InlineKeyboardButton::callback(
                         format!("Pre-screening: {}", pre_screening_status),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::HouseOfStakeTogglePreScreening(
                                 target_chat_id,
                             ))
@@ -719,7 +730,6 @@ Configure which types of notifications you want to receive:"
                     vec![InlineKeyboardButton::callback(
                         format!("Approved proposals: {}", approved_proposals_status),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::HouseOfStakeToggleApprovedProposals(
                                 target_chat_id,
                             ))
@@ -728,7 +738,6 @@ Configure which types of notifications you want to receive:"
                     vec![InlineKeyboardButton::callback(
                         format!("Vote notifications: {}", vote_status),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::HouseOfStakeSetVoteAmount(target_chat_id))
                             .await,
                     )],
@@ -737,7 +746,6 @@ Configure which types of notifications you want to receive:"
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::ChatSettings(target_chat_id))
                         .await,
                 )]);
@@ -772,7 +780,6 @@ Configure which types of notifications you want to receive:"
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
                             .await,
                     ),
@@ -807,7 +814,6 @@ Configure which types of notifications you want to receive:"
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
                             .await,
                     ),
@@ -827,7 +833,6 @@ Configure which types of notifications you want to receive:"
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
                         .await,
                 )]];
@@ -875,7 +880,6 @@ Configure which types of notifications you want to receive:"
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
                             .await,
                     ),

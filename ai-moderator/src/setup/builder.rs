@@ -284,37 +284,33 @@ Is this chat a NEAR project? If so, I can add some trusted projects that will to
             vec![
                 InlineKeyboardButton::callback(
                     "⨝ Yes",
-                    ctx.bot()
-                        .to_callback_data(&TgCommand::AiModeratorPromptConstructorLinks(
-                            PromptBuilder {
-                                is_near: Some(true),
-                                ..builder.clone()
-                            },
-                        ))
-                        .await,
+                    ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorLinks(
+                        PromptBuilder {
+                            is_near: Some(true),
+                            ..builder.clone()
+                        },
+                    ))
+                    .await,
                 ),
                 InlineKeyboardButton::callback(
                     "💬 No",
-                    ctx.bot()
-                        .to_callback_data(&TgCommand::AiModeratorPromptConstructorLinks(
-                            PromptBuilder {
-                                is_near: Some(false),
-                                ..builder.clone()
-                            },
-                        ))
-                        .await,
+                    ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorLinks(
+                        PromptBuilder {
+                            is_near: Some(false),
+                            ..builder.clone()
+                        },
+                    ))
+                    .await,
                 ),
             ],
             vec![InlineKeyboardButton::callback(
                 "⌨️ Skip and enter prompt manually",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorSetPrompt(builder.chat_id))
+                ctx.to_callback_data(&TgCommand::AiModeratorSetPrompt(builder.chat_id))
                     .await,
             )],
             vec![InlineKeyboardButton::callback(
                 "⬅️ Cancel",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorSetEnabled(builder.chat_id, false))
+                ctx.to_callback_data(&TgCommand::AiModeratorSetEnabled(builder.chat_id, false))
                     .await,
             )],
         ];
@@ -355,31 +351,28 @@ pub async fn handle_links_button(
         vec![
             InlineKeyboardButton::callback(
                 "✅ Allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorPriceTalk(
-                        PromptBuilder {
-                            links: None,
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorPriceTalk(
+                    PromptBuilder {
+                        links: None,
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 "❌ Not allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorAddLinks(
-                        PromptBuilder {
-                            links: Some(Vec::new()),
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorAddLinks(
+                    PromptBuilder {
+                        links: Some(Vec::new()),
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
         ],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructor(builder.clone()))
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructor(builder.clone()))
                 .await,
         )],
     ];
@@ -401,19 +394,17 @@ pub async fn handle_add_links_button(
     let buttons = vec![
         vec![InlineKeyboardButton::callback(
             "➡️ Skip",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorPriceTalk(
-                    builder.clone(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorPriceTalk(
+                builder.clone(),
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorLinks(
-                    builder.clone(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorLinks(
+                builder.clone(),
+            ))
+            .await,
         )],
     ];
     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -477,34 +468,31 @@ pub async fn handle_price_talk_button(
         vec![
             InlineKeyboardButton::callback(
                 "✅ Allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorScam(
-                        PromptBuilder {
-                            price_talk: Some(true),
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorScam(
+                    PromptBuilder {
+                        price_talk: Some(true),
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 "❌ Not allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorScam(
-                        PromptBuilder {
-                            price_talk: Some(false),
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorScam(
+                    PromptBuilder {
+                        price_talk: Some(false),
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
         ],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorLinks(
-                    builder.clone(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorLinks(
+                builder.clone(),
+            ))
+            .await,
         )],
     ];
     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -534,34 +522,31 @@ pub async fn handle_scam_button(
         vec![
             InlineKeyboardButton::callback(
                 "✅ Allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorAskDM(
-                        PromptBuilder {
-                            scam: Some(true),
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorAskDM(
+                    PromptBuilder {
+                        scam: Some(true),
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 "❌ Not allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorAskDM(
-                        PromptBuilder {
-                            scam: Some(false),
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorAskDM(
+                    PromptBuilder {
+                        scam: Some(false),
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
         ],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorPriceTalk(
-                    builder.clone(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorPriceTalk(
+                builder.clone(),
+            ))
+            .await,
         )],
     ];
     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -591,34 +576,31 @@ pub async fn handle_ask_dm_button(
         vec![
             InlineKeyboardButton::callback(
                 "✅ Allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorProfanity(
-                        PromptBuilder {
-                            ask_dm: Some(true),
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorProfanity(
+                    PromptBuilder {
+                        ask_dm: Some(true),
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 "❌ Not allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorProfanity(
-                        PromptBuilder {
-                            ask_dm: Some(false),
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorProfanity(
+                    PromptBuilder {
+                        ask_dm: Some(false),
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
         ],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorScam(
-                    builder.clone(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorScam(
+                builder.clone(),
+            ))
+            .await,
         )],
     ];
     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -645,44 +627,40 @@ pub async fn handle_profanity_button(
     let buttons = vec![
         vec![InlineKeyboardButton::callback(
             "🤬 Fully Allowed",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorNsfw(
-                    PromptBuilder {
-                        profanity: Some(ProfanityLevel::Allowed),
-                        ..builder.clone()
-                    },
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorNsfw(
+                PromptBuilder {
+                    profanity: Some(ProfanityLevel::Allowed),
+                    ..builder.clone()
+                },
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             "💢 Only Light Profanity",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorNsfw(
-                    PromptBuilder {
-                        profanity: Some(ProfanityLevel::LightProfanityAllowed),
-                        ..builder.clone()
-                    },
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorNsfw(
+                PromptBuilder {
+                    profanity: Some(ProfanityLevel::LightProfanityAllowed),
+                    ..builder.clone()
+                },
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             "🤐 Not allowed",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorNsfw(
-                    PromptBuilder {
-                        profanity: Some(ProfanityLevel::NotAllowed),
-                        ..builder.clone()
-                    },
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorNsfw(
+                PromptBuilder {
+                    profanity: Some(ProfanityLevel::NotAllowed),
+                    ..builder.clone()
+                },
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorAskDM(
-                    builder.clone(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorAskDM(
+                builder.clone(),
+            ))
+            .await,
         )],
     ];
     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -712,34 +690,31 @@ pub async fn handle_nsfw_button(
         vec![
             InlineKeyboardButton::callback(
                 "✅ Allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorOther(
-                        PromptBuilder {
-                            nsfw: Some(true),
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorOther(
+                    PromptBuilder {
+                        nsfw: Some(true),
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 "❌ Not allowed",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorPromptConstructorOther(
-                        PromptBuilder {
-                            nsfw: Some(false),
-                            ..builder.clone()
-                        },
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorOther(
+                    PromptBuilder {
+                        nsfw: Some(false),
+                        ..builder.clone()
+                    },
+                ))
+                .await,
             ),
         ],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorProfanity(
-                    builder.clone(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorProfanity(
+                builder.clone(),
+            ))
+            .await,
         )],
     ];
     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -760,19 +735,17 @@ pub async fn handle_other_button(
     let buttons = vec![
         vec![InlineKeyboardButton::callback(
             "➡️ Skip",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorFinish(
-                    builder.clone(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorFinish(
+                builder.clone(),
+            ))
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModeratorPromptConstructorNsfw(
-                    builder.clone(),
-                ))
-                .await,
+            ctx.to_callback_data(&TgCommand::AiModeratorPromptConstructorNsfw(
+                builder.clone(),
+            ))
+            .await,
         )],
     ];
     let reply_markup = InlineKeyboardMarkup::new(buttons);

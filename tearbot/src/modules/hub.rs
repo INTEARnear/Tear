@@ -693,7 +693,7 @@ impl XeonBotModule for HubModule {
                                     user_id,
                                     chat_id,
                                     None,
-                                    &bot.to_callback_data(&TgCommand::TradingBot).await,
+                                    &bot.to_callback_data(&TgCommand::TradingBot, user_id).await,
                                 ),
                                 &mut None,
                             )
@@ -710,9 +710,12 @@ impl XeonBotModule for HubModule {
                                     user_id,
                                     chat_id,
                                     None,
-                                    &bot.to_callback_data(&TgCommand::TradingBotSnipe {
-                                        selected_account_id: None,
-                                    })
+                                    &bot.to_callback_data(
+                                        &TgCommand::TradingBotSnipe {
+                                            selected_account_id: None,
+                                        },
+                                        user_id,
+                                    )
                                     .await,
                                 ),
                                 &mut None,
@@ -730,9 +733,12 @@ impl XeonBotModule for HubModule {
                                     user_id,
                                     chat_id,
                                     None,
-                                    &bot.to_callback_data(&TgCommand::TradingBotPositions {
-                                        selected_account_id: None,
-                                    })
+                                    &bot.to_callback_data(
+                                        &TgCommand::TradingBotPositions {
+                                            selected_account_id: None,
+                                        },
+                                        user_id,
+                                    )
                                     .await,
                                 ),
                                 &mut None,
@@ -756,9 +762,12 @@ impl XeonBotModule for HubModule {
                                         user_id,
                                         chat_id,
                                         None,
-                                        &bot.to_callback_data(&TgCommand::TradingBotBuy {
-                                            selected_account_id: None,
-                                        })
+                                        &bot.to_callback_data(
+                                            &TgCommand::TradingBotBuy {
+                                                selected_account_id: None,
+                                            },
+                                            user_id,
+                                        )
                                         .await,
                                     ),
                                     &mut None,
@@ -786,7 +795,8 @@ impl XeonBotModule for HubModule {
                                         user_id,
                                         chat_id,
                                         None,
-                                        &bot.to_callback_data(&TgCommand::UtilitiesFtInfo).await,
+                                        &bot.to_callback_data(&TgCommand::UtilitiesFtInfo, user_id)
+                                            .await,
                                     ),
                                     &mut None,
                                 )
@@ -816,6 +826,7 @@ impl XeonBotModule for HubModule {
                                                 &TgCommand::UtilitiesFtInfoSelected(
                                                     token_id.clone(),
                                                 ),
+                                                user_id,
                                             )
                                             .await,
                                         ),
@@ -855,7 +866,8 @@ impl XeonBotModule for HubModule {
                                         user_id,
                                         chat_id,
                                         None,
-                                        &bot.to_callback_data(&TgCommand::UtilitiesFtInfo).await,
+                                        &bot.to_callback_data(&TgCommand::UtilitiesFtInfo, user_id)
+                                            .await,
                                     ),
                                     &mut None,
                                 )
@@ -880,6 +892,7 @@ impl XeonBotModule for HubModule {
                                             None,
                                             &bot.to_callback_data(
                                                 &TgCommand::UtilitiesFt100Holders(token_id.clone()),
+                                                user_id,
                                             )
                                             .await,
                                         ),
@@ -919,8 +932,11 @@ impl XeonBotModule for HubModule {
                                         user_id,
                                         chat_id,
                                         None,
-                                        &bot.to_callback_data(&TgCommand::UtilitiesAccountInfo)
-                                            .await,
+                                        &bot.to_callback_data(
+                                            &TgCommand::UtilitiesAccountInfo,
+                                            user_id,
+                                        )
+                                        .await,
                                     ),
                                     &mut None,
                                 )
@@ -949,6 +965,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::UtilitiesAccountInfoAccount(
                                                 account_id.clone(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -981,9 +998,10 @@ impl XeonBotModule for HubModule {
                                     user_id,
                                     chat_id,
                                     None,
-                                    &bot.to_callback_data(&TgCommand::FtNotificationsSettings(
-                                        chat_id.into(),
-                                    ))
+                                    &bot.to_callback_data(
+                                        &TgCommand::FtNotificationsSettings(chat_id.into()),
+                                        user_id,
+                                    )
                                     .await,
                                 ),
                                 &mut None,
@@ -1001,9 +1019,10 @@ impl XeonBotModule for HubModule {
                                     user_id,
                                     chat_id,
                                     None,
-                                    &bot.to_callback_data(&TgCommand::NftNotificationsSettings(
-                                        chat_id.into(),
-                                    ))
+                                    &bot.to_callback_data(
+                                        &TgCommand::NftNotificationsSettings(chat_id.into()),
+                                        user_id,
+                                    )
                                     .await,
                                 ),
                                 &mut None,
@@ -1023,6 +1042,7 @@ impl XeonBotModule for HubModule {
                                     None,
                                     &bot.to_callback_data(
                                         &TgCommand::PotlockNotificationsSettings(chat_id.into()),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -1045,6 +1065,7 @@ impl XeonBotModule for HubModule {
                                         &TgCommand::PriceAlertsNotificationsSettings(
                                             chat_id.into(),
                                         ),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -1065,6 +1086,7 @@ impl XeonBotModule for HubModule {
                                     None,
                                     &bot.to_callback_data(
                                         &TgCommand::NewTokenNotificationsSettings(chat_id.into()),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -1083,9 +1105,10 @@ impl XeonBotModule for HubModule {
                                     user_id,
                                     chat_id,
                                     None,
-                                    &bot.to_callback_data(&TgCommand::NewLPNotificationsSettings(
-                                        chat_id.into(),
-                                    ))
+                                    &bot.to_callback_data(
+                                        &TgCommand::NewLPNotificationsSettings(chat_id.into()),
+                                        user_id,
+                                    )
                                     .await,
                                 ),
                                 &mut None,
@@ -1105,6 +1128,7 @@ impl XeonBotModule for HubModule {
                                     None,
                                     &bot.to_callback_data(
                                         &TgCommand::SocialDBNotificationsSettings(chat_id.into()),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -1127,6 +1151,7 @@ impl XeonBotModule for HubModule {
                                         &TgCommand::ContractLogsNotificationsSettings(
                                             chat_id.into(),
                                         ),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -1145,9 +1170,10 @@ impl XeonBotModule for HubModule {
                                     user_id,
                                     chat_id,
                                     None,
-                                    &bot.to_callback_data(&TgCommand::CustomLogsNotificationsText(
-                                        chat_id.into(),
-                                    ))
+                                    &bot.to_callback_data(
+                                        &TgCommand::CustomLogsNotificationsText(chat_id.into()),
+                                        user_id,
+                                    )
                                     .await,
                                 ),
                                 &mut None,
@@ -1167,6 +1193,7 @@ impl XeonBotModule for HubModule {
                                     None,
                                     &bot.to_callback_data(
                                         &TgCommand::CustomLogsNotificationsNep297(chat_id.into()),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -1189,7 +1216,8 @@ impl XeonBotModule for HubModule {
                     }
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
-                        bot.to_callback_data(&TgCommand::OpenMainMenu).await,
+                        bot.to_callback_data(&TgCommand::OpenMainMenu, user_id)
+                            .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -1352,13 +1380,19 @@ impl XeonBotModule for HubModule {
                             let buttons = vec![vec![
                                 InlineKeyboardButton::callback(
                                     "Yes",
-                                    bot.to_callback_data(&TgCommand::MigrateConfirm(migration))
-                                        .await,
+                                    bot.to_callback_data(
+                                        &TgCommand::MigrateConfirm(migration),
+                                        user_id,
+                                    )
+                                    .await,
                                 ),
                                 InlineKeyboardButton::callback(
                                     "No",
-                                    bot.to_callback_data(&TgCommand::ChatSettings(chat_id))
-                                        .await,
+                                    bot.to_callback_data(
+                                        &TgCommand::ChatSettings(chat_id),
+                                        user_id,
+                                    )
+                                    .await,
                                 ),
                             ]];
                             let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -1371,8 +1405,11 @@ impl XeonBotModule for HubModule {
                                     user_id,
                                     chat_id,
                                     None,
-                                    &bot.to_callback_data(&TgCommand::MigrateConfirm(migration))
-                                        .await,
+                                    &bot.to_callback_data(
+                                        &TgCommand::MigrateConfirm(migration),
+                                        user_id,
+                                    )
+                                    .await,
                                 ),
                                 &mut None,
                             )
@@ -1421,9 +1458,12 @@ impl XeonBotModule for HubModule {
                                         user_id,
                                         chat_id,
                                         None,
-                                        &bot.to_callback_data(&TgCommand::FtNotificationsSettings(
-                                            ChatId(target_chat_id).into(),
-                                        ))
+                                        &bot.to_callback_data(
+                                            &TgCommand::FtNotificationsSettings(
+                                                ChatId(target_chat_id).into(),
+                                            ),
+                                            user_id,
+                                        )
                                         .await,
                                     ),
                                     &mut None,
@@ -1447,6 +1487,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::NftNotificationsSettings(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1471,6 +1512,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::PotlockNotificationsSettings(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1495,6 +1537,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::PriceAlertsNotificationsSettings(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1519,6 +1562,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::NewTokenNotificationsSettings(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1543,6 +1587,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::NewLPNotificationsSettings(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1567,6 +1612,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::SocialDBNotificationsSettings(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1591,6 +1637,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::ContractLogsNotificationsSettings(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1615,6 +1662,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::CustomLogsNotificationsText(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1639,6 +1687,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::CustomLogsNotificationsNep297(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1659,9 +1708,10 @@ impl XeonBotModule for HubModule {
                                         user_id,
                                         chat_id,
                                         None,
-                                        &bot.to_callback_data(&TgCommand::AiModerator(ChatId(
-                                            target_chat_id,
-                                        )))
+                                        &bot.to_callback_data(
+                                            &TgCommand::AiModerator(ChatId(target_chat_id)),
+                                            user_id,
+                                        )
                                         .await,
                                     ),
                                     &mut None,
@@ -1685,6 +1735,7 @@ impl XeonBotModule for HubModule {
                                             &TgCommand::PriceCommandsChatSettings(
                                                 ChatId(target_chat_id).into(),
                                             ),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -1705,7 +1756,8 @@ impl XeonBotModule for HubModule {
                                         user_id,
                                         chat_id,
                                         None,
-                                        &bot.to_callback_data(&TgCommand::TradingBot).await,
+                                        &bot.to_callback_data(&TgCommand::TradingBot, user_id)
+                                            .await,
                                     ),
                                     &mut None,
                                 )
@@ -1723,10 +1775,13 @@ impl XeonBotModule for HubModule {
                                             user_id,
                                             chat_id,
                                             None,
-                                            &bot.to_callback_data(&TgCommand::TradingBotBuyToken {
-                                                token_id: token_id.clone(),
-                                                selected_account_id: None,
-                                            })
+                                            &bot.to_callback_data(
+                                                &TgCommand::TradingBotBuyToken {
+                                                    token_id: token_id.clone(),
+                                                    selected_account_id: None,
+                                                },
+                                                user_id,
+                                            )
                                             .await,
                                         ),
                                         &mut None,
@@ -1744,9 +1799,12 @@ impl XeonBotModule for HubModule {
                                         user_id,
                                         chat_id,
                                         None,
-                                        &bot.to_callback_data(&TgCommand::TradingBotSnipe {
-                                            selected_account_id: None,
-                                        })
+                                        &bot.to_callback_data(
+                                            &TgCommand::TradingBotSnipe {
+                                                selected_account_id: None,
+                                            },
+                                            user_id,
+                                        )
                                         .await,
                                     ),
                                     &mut None,
@@ -1770,6 +1828,7 @@ impl XeonBotModule for HubModule {
                                                     token_id: token_id.clone(),
                                                     selected_account_id: None,
                                                 },
+                                                user_id,
                                             )
                                             .await,
                                         ),
@@ -1794,6 +1853,7 @@ impl XeonBotModule for HubModule {
                                                     meme_id,
                                                     selected_account_id: None,
                                                 },
+                                                user_id,
                                             )
                                             .await,
                                         ),
@@ -1815,8 +1875,11 @@ impl XeonBotModule for HubModule {
                                         user_id,
                                         chat_id,
                                         None,
-                                        &bot.to_callback_data(&TgCommand::UtilitiesAccountInfo)
-                                            .await,
+                                        &bot.to_callback_data(
+                                            &TgCommand::UtilitiesAccountInfo,
+                                            user_id,
+                                        )
+                                        .await,
                                     ),
                                     &mut None,
                                 )
@@ -1836,6 +1899,7 @@ impl XeonBotModule for HubModule {
                                                 &TgCommand::UtilitiesAccountInfoAccount(
                                                     account_id.clone(),
                                                 ),
+                                                user_id,
                                             )
                                             .await,
                                         ),
@@ -1858,6 +1922,7 @@ impl XeonBotModule for HubModule {
                                                 &TgCommand::UtilitiesFtInfoSelected(
                                                     account_id.clone(),
                                                 ),
+                                                user_id,
                                             )
                                             .await,
                                         ),
@@ -1935,7 +2000,7 @@ impl XeonBotModule for HubModule {
                     let message = "Please use the 'Choose a chat' button".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "Cancel",
-                        bot.to_callback_data(&TgCommand::CancelChat).await,
+                        bot.to_callback_data(&TgCommand::CancelChat, user_id).await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2006,10 +2071,10 @@ impl XeonBotModule for HubModule {
                             user_id,
                             chat_id,
                             None,
-                            &bot.to_callback_data(&TgCommand::ChatPermissionsManageWhitelist(
-                                target_chat_id,
-                                0,
-                            ))
+                            &bot.to_callback_data(
+                                &TgCommand::ChatPermissionsManageWhitelist(target_chat_id, 0),
+                                user_id,
+                            )
                             .await,
                         ),
                         &mut None,
@@ -2174,7 +2239,6 @@ impl XeonBotModule for HubModule {
                         ChatPermissionLevel::Admin => "🛡️ All Admins - click to loop".to_owned(),
                     },
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::SetChatPermissions(
                             target_chat_id,
                             match &permission_level {
@@ -2203,7 +2267,6 @@ impl XeonBotModule for HubModule {
                     buttons.push(vec![InlineKeyboardButton::callback(
                         "📝 Manage Whitelist",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::ChatPermissionsManageWhitelist(
                                 target_chat_id,
                                 0,
@@ -2214,7 +2277,6 @@ impl XeonBotModule for HubModule {
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::ChatSettings(target_chat_id))
                         .await,
                 )]);
@@ -2264,7 +2326,6 @@ impl XeonBotModule for HubModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::EditChatPermissions(target_chat_id))
                             .await,
                     ),
@@ -2347,7 +2408,6 @@ impl XeonBotModule for HubModule {
                     buttons.push(InlineKeyboardButton::callback(
                         name,
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::ChatPermissionsRemoveFromWhitelist(
                                 target_chat_id,
                                 member_id,
@@ -2365,7 +2425,6 @@ impl XeonBotModule for HubModule {
                         InlineKeyboardButton::callback(
                             "⬅️ Previous Page",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::ChatPermissionsManageWhitelist(
                                     target_chat_id,
                                     if page > 0 { page - 1 } else { 0 },
@@ -2375,7 +2434,6 @@ impl XeonBotModule for HubModule {
                         InlineKeyboardButton::callback(
                             "Next Page ➡️",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::ChatPermissionsManageWhitelist(
                                     target_chat_id,
                                     page + 1,
@@ -2387,14 +2445,12 @@ impl XeonBotModule for HubModule {
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "➕ Add to Whitelist",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::ChatPermissionsAddToWhitelist(target_chat_id))
                         .await,
                 )]);
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Return",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::EditChatPermissions(target_chat_id))
                         .await,
                 )]);
@@ -2513,7 +2569,6 @@ impl XeonBotModule for HubModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::ChatPermissionsManageWhitelist(
                                 target_chat_id,
                                 0,
@@ -2558,7 +2613,6 @@ impl XeonBotModule for HubModule {
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::ChatSettings(migration_data.chat_id))
                         .await,
                 )]];
@@ -2630,16 +2684,12 @@ Your withdrawable balance: {}, connected account: {}
                     vec![
                         InlineKeyboardButton::callback(
                             "💰 Withdraw",
-                            context
-                                .bot()
-                                .to_callback_data(&TgCommand::ReferralWithdraw)
-                                .await,
+                            context.to_callback_data(&TgCommand::ReferralWithdraw).await,
                         ),
                         if referral_notifications_enabled {
                             InlineKeyboardButton::callback(
                                 "🔕 Disable notifications",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::SetReferralNotifications(false))
                                     .await,
                             )
@@ -2647,7 +2697,6 @@ Your withdrawable balance: {}, connected account: {}
                             InlineKeyboardButton::callback(
                                 "🔔 Enable notifications",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::SetReferralNotifications(true))
                                     .await,
                             )
@@ -2657,7 +2706,6 @@ Your withdrawable balance: {}, connected account: {}
                         InlineKeyboardButton::callback(
                             "🔌 Disconnect account",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::DisconnectNearAccount)
                                 .await,
                         )
@@ -2665,17 +2713,13 @@ Your withdrawable balance: {}, connected account: {}
                         InlineKeyboardButton::callback(
                             "🖇Connect account",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::OpenAccountConnectionMenu)
                                 .await,
                         )
                     }],
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
-                        context
-                            .bot()
-                            .to_callback_data(&TgCommand::OpenMainMenu)
-                            .await,
+                        context.to_callback_data(&TgCommand::OpenMainMenu).await,
                     )],
                 ]);
                 context.edit_or_send(message, reply_markup).await?;
@@ -2690,7 +2734,6 @@ Your withdrawable balance: {}, connected account: {}
                                 context.chat_id(),
                                 context.message_id(),
                                 &context
-                                    .bot()
                                     .to_callback_data(&TgCommand::ReferralDashboard)
                                     .await,
                             ),
@@ -2711,14 +2754,12 @@ Your withdrawable balance: {}, connected account: {}
                             vec![InlineKeyboardButton::callback(
                                 "🔄 Retry",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::DisconnectNearAccount)
                                     .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "⬅️ Back",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::ReferralDashboard)
                                     .await,
                             )],
@@ -2745,7 +2786,6 @@ Your withdrawable balance: {}, connected account: {}
                                 InlineKeyboardButton::callback(
                                     "⬅️ Back",
                                     context
-                                        .bot()
                                         .to_callback_data(&TgCommand::ReferralDashboard)
                                         .await,
                                 ),
@@ -2757,10 +2797,7 @@ Your withdrawable balance: {}, connected account: {}
                             let reply_markup = InlineKeyboardMarkup::new(vec![
                                 vec![InlineKeyboardButton::callback(
                                     "🔄 Retry",
-                                    context
-                                        .bot()
-                                        .to_callback_data(&TgCommand::ReferralWithdraw)
-                                        .await,
+                                    context.to_callback_data(&TgCommand::ReferralWithdraw).await,
                                 )],
                                 vec![InlineKeyboardButton::url(
                                     "💭 Support",
@@ -2769,7 +2806,6 @@ Your withdrawable balance: {}, connected account: {}
                                 vec![InlineKeyboardButton::callback(
                                     "⬅️ Back",
                                     context
-                                        .bot()
                                         .to_callback_data(&TgCommand::ReferralDashboard)
                                         .await,
                                 )],
@@ -2783,7 +2819,6 @@ Your withdrawable balance: {}, connected account: {}
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "🖇Connect account",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::OpenAccountConnectionMenu)
                                 .await,
                         )]]);
@@ -2803,7 +2838,6 @@ Your withdrawable balance: {}, connected account: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::ReferralDashboard)
                             .await,
                     ),
@@ -2866,32 +2900,29 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
         #[cfg(feature = "trading-bot-module")]
         buttons.push(vec![InlineKeyboardButton::callback(
             "💰 Trade",
-            context.bot().to_callback_data(&TgCommand::TradingBot).await,
+            context.to_callback_data(&TgCommand::TradingBot).await,
         )]);
         buttons.push(vec![InlineKeyboardButton::callback(
             "🔔 Notifications",
             context
-                .bot()
                 .to_callback_data(&TgCommand::ChatSettings(chat_id.into()))
                 .await,
         )]);
         buttons.extend(vec![vec![InlineKeyboardButton::callback(
             "📣 Tools for chats 💬",
-            context.bot().to_callback_data(&TgCommand::ChooseChat).await,
+            context.to_callback_data(&TgCommand::ChooseChat).await,
         )]]);
         #[cfg(feature = "price-commands-module")]
         buttons.push(vec![
             InlineKeyboardButton::callback(
                 "💷 Price",
                 context
-                    .bot()
                     .to_callback_data(&TgCommand::PriceCommandsDMPriceCommand)
                     .await,
             ),
             InlineKeyboardButton::callback(
                 "📈 Chart",
                 context
-                    .bot()
                     .to_callback_data(&TgCommand::PriceCommandsDMChartCommand)
                     .await,
             ),
@@ -2900,7 +2931,6 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
         buttons.push(vec![InlineKeyboardButton::callback(
             "🔗 Referral",
             context
-                .bot()
                 .to_callback_data(&TgCommand::ReferralDashboard)
                 .await,
         )]);
@@ -2908,7 +2938,6 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
         buttons.push(vec![InlineKeyboardButton::callback(
             "🔗 Referral",
             context
-                .bot()
                 .to_callback_data(&TgCommand::ReferralDashboard)
                 .await,
         )]);
@@ -3000,10 +3029,7 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
             )],
             vec![InlineKeyboardButton::callback(
                 "⬅️ Cancel",
-                context
-                    .bot()
-                    .to_callback_data(&TgCommand::OpenMainMenu)
-                    .await,
+                context.to_callback_data(&TgCommand::OpenMainMenu).await,
             )],
         ]);
         context.edit_or_send(message, reply_markup).await?;
@@ -3115,7 +3141,7 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                 .unwrap_or("DM".to_string()),
         );
         let message = format!("Settings for *{chat_name}*");
-        let mut buttons = create_notificatons_buttons(target_chat_id, context.bot()).await?;
+        let mut buttons = create_notificatons_buttons(target_chat_id, context).await?;
         #[cfg(feature = "ai-moderator-module")]
         {
             let chat = context
@@ -3132,7 +3158,6 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                         buttons.push(vec![InlineKeyboardButton::callback(
                             "🚫 Group Moderation",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::AiModerator(target_chat_id.chat_id()))
                                 .await,
                         )]);
@@ -3156,7 +3181,6 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                         buttons.push(vec![InlineKeyboardButton::callback(
                             "📈 Price Commands",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::PriceCommandsChatSettings(
                                     target_chat_id,
                                 ))
@@ -3175,7 +3199,6 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                     row.push(InlineKeyboardButton::callback(
                         "💁 Tip Bot",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::TipBotChatSettings {
                                 target_chat_id: target_chat_id.chat_id(),
                             })
@@ -3201,7 +3224,6 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                                 row.push(InlineKeyboardButton::callback(
                                     "💬 Raid Bot",
                                     context
-                                        .bot()
                                         .to_callback_data(&TgCommand::RaidBotChatSettings {
                                             target_chat_id: target_chat_id.chat_id(),
                                         })
@@ -3218,17 +3240,13 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
             buttons.push(vec![InlineKeyboardButton::callback(
                 "👤 Permissions",
                 context
-                    .bot()
                     .to_callback_data(&TgCommand::EditChatPermissions(target_chat_id))
                     .await,
             )]);
         }
         buttons.push(vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            context
-                .bot()
-                .to_callback_data(&TgCommand::OpenMainMenu)
-                .await,
+            context.to_callback_data(&TgCommand::OpenMainMenu).await,
         )]);
         let reply_markup = InlineKeyboardMarkup::new(buttons);
         context.edit_or_send(message, reply_markup).await?;
@@ -3249,7 +3267,7 @@ fn connection_token(user_id: UserId, name: &str) -> String {
 
 async fn create_notificatons_buttons(
     target_chat_id: NotificationDestination,
-    bot: &BotData,
+    context: &TgCallbackContext<'_>,
 ) -> Result<Vec<Vec<InlineKeyboardButton>>, anyhow::Error> {
     #[allow(unused_mut)]
     let mut buttons = Vec::new();
@@ -3260,7 +3278,8 @@ async fn create_notificatons_buttons(
         } else {
             "💰 Buybot"
         },
-        bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "nft-buybot-module")]
@@ -3270,69 +3289,80 @@ async fn create_notificatons_buttons(
         } else {
             "🖼 NFT buybot"
         },
-        bot.to_callback_data(&TgCommand::NftNotificationsSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::NftNotificationsSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "price-alerts-module")]
     buttons.push(InlineKeyboardButton::callback(
         "📈 Price Alerts",
-        bot.to_callback_data(&TgCommand::PriceAlertsNotificationsSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::PriceAlertsNotificationsSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "potlock-module")]
     buttons.push(InlineKeyboardButton::callback(
         "🥘 Potlock",
-        bot.to_callback_data(&TgCommand::PotlockNotificationsSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::PotlockNotificationsSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "new-tokens-module")]
     buttons.push(InlineKeyboardButton::callback(
         "💎 New Tokens",
-        bot.to_callback_data(&TgCommand::NewTokenNotificationsSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::NewTokenNotificationsSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "new-liquidity-pools-module")]
     buttons.push(InlineKeyboardButton::callback(
         "🚰 New Liquidity Pools",
-        bot.to_callback_data(&TgCommand::NewLPNotificationsSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::NewLPNotificationsSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "socialdb-module")]
     buttons.push(InlineKeyboardButton::callback(
         "🔔 Near.social",
-        bot.to_callback_data(&TgCommand::SocialDBNotificationsSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::SocialDBNotificationsSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "contract-logs-module")]
     buttons.push(InlineKeyboardButton::callback(
         "📜 Contract Logs",
-        bot.to_callback_data(&TgCommand::ContractLogsNotificationsSettings(
-            target_chat_id,
-        ))
-        .await,
+        context
+            .to_callback_data(&TgCommand::ContractLogsNotificationsSettings(
+                target_chat_id,
+            ))
+            .await,
     ));
     #[cfg(feature = "burrow-liquidations-module")]
     buttons.push(InlineKeyboardButton::callback(
         "🏦 Burrow Liq",
-        bot.to_callback_data(&TgCommand::BurrowLiquidationsSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::BurrowLiquidationsSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "wallet-tracking-module")]
     buttons.push(InlineKeyboardButton::callback(
         "💼 Track Wallet",
-        bot.to_callback_data(&TgCommand::WalletTrackingSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::WalletTrackingSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "house-of-stake-module")]
     buttons.push(InlineKeyboardButton::callback(
         "🏦 House of Stake",
-        bot.to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
             .await,
     ));
     #[cfg(feature = "subscription-lists-module")]
     buttons.push(InlineKeyboardButton::callback(
         "📬 Newsletters",
-        bot.to_callback_data(&TgCommand::SubscriptionListsSettings(target_chat_id))
+        context
+            .to_callback_data(&TgCommand::SubscriptionListsSettings(target_chat_id))
             .await,
     ));
     let mut buttons = buttons
@@ -3342,12 +3372,13 @@ async fn create_notificatons_buttons(
         .map(|chunk| chunk.collect())
         .collect::<Vec<_>>();
     if let Ok(old_bot_id) = std::env::var("MIGRATION_OLD_BOT_ID") {
-        if bot.id().0 == old_bot_id.parse::<u64>().unwrap() {
+        if context.bot().id().0 == old_bot_id.parse::<u64>().unwrap() {
             buttons.insert(
                 0,
                 vec![InlineKeyboardButton::callback(
                     "⬆️ Migrate to new bot",
-                    bot.to_callback_data(&TgCommand::MigrateToNewBot(target_chat_id))
+                    context
+                        .to_callback_data(&TgCommand::MigrateToNewBot(target_chat_id))
                         .await,
                 )],
             );
@@ -3393,7 +3424,7 @@ async fn start_migration(
             )],
             vec![InlineKeyboardButton::callback(
                 "No",
-                bot.to_callback_data(&TgCommand::ChatSettings(target_chat_id))
+                bot.to_callback_data(&TgCommand::ChatSettings(target_chat_id), user_id)
                     .await,
             )],
         ]);

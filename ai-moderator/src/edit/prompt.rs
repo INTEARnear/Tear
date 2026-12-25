@@ -73,13 +73,12 @@ pub async fn handle_set_prompt_button(
     let message = "Enter the new prompt";
     let buttons = vec![vec![InlineKeyboardButton::callback(
         "⬅️ Cancel",
-        ctx.bot()
-            .to_callback_data(&if is_in_mod_chat {
-                TgCommand::AiModeratorCancelEditPrompt
-            } else {
-                TgCommand::AiModeratorAiSettings(target_chat_id)
-            })
-            .await,
+        ctx.to_callback_data(&if is_in_mod_chat {
+            TgCommand::AiModeratorCancelEditPrompt
+        } else {
+            TgCommand::AiModeratorAiSettings(target_chat_id)
+        })
+        .await,
     )]];
     let reply_markup = InlineKeyboardMarkup::new(buttons);
     ctx.bot()
@@ -224,19 +223,18 @@ pub async fn handle_edit_prompt_input(
                                 target_chat_id,
                                 response.rewritten_prompt.clone(),
                             ),
+                            (user_id, chat_id),
                         )
                         .await,
                     )],
                     vec![InlineKeyboardButton::callback(
                         "⌨️ No, enter manually",
-                        bot.to_callback_data(&TgCommand::AiModeratorSetPrompt(
-                            target_chat_id,
-                        ))
-                        .await,
+                        bot.to_callback_data(&TgCommand::AiModeratorSetPrompt(target_chat_id), (user_id, chat_id))
+                            .await,
                     )],
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
+                        bot.to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id), (user_id, chat_id))
                             .await,
                     )],
                 ];
@@ -265,8 +263,11 @@ pub async fn handle_edit_prompt_input(
                 vec![
                     InlineKeyboardButton::callback(
                         "⌨️ Enter New Prompt",
-                        bot.to_callback_data(&TgCommand::AiModeratorSetPrompt(target_chat_id))
-                            .await,
+                        bot.to_callback_data(
+                            &TgCommand::AiModeratorSetPrompt(target_chat_id),
+                            (user_id, chat_id),
+                        )
+                        .await,
                     ),
                     InlineKeyboardButton::url(
                         "🤙 Support",
@@ -275,8 +276,11 @@ pub async fn handle_edit_prompt_input(
                 ],
                 vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
-                    bot.to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
-                        .await,
+                    bot.to_callback_data(
+                        &TgCommand::AiModeratorAiSettings(target_chat_id),
+                        (user_id, chat_id),
+                    )
+                    .await,
                 )],
             ];
             let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -310,8 +314,7 @@ pub async fn handle_edit_prompt_button(
     let message = "Enter what you want to change in your prompt, and AI will generate a new prompt for you\\. For example, \"Be less strict about links\"";
     let buttons = vec![vec![InlineKeyboardButton::callback(
         "⬅️ Cancel",
-        ctx.bot()
-            .to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
+        ctx.to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
             .await,
     )]];
     let reply_markup = InlineKeyboardMarkup::new(buttons);

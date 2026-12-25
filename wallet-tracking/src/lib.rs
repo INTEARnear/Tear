@@ -116,8 +116,11 @@ Tx: {tx_links}
                         let buttons = if chat_id.is_user() {
                             vec![vec![InlineKeyboardButton::callback(
                                 "✏️ Edit accounts",
-                                bot.to_callback_data(&TgCommand::WalletTrackingSettings(chat_id))
-                                    .await,
+                                bot.to_callback_data(
+                                    &TgCommand::WalletTrackingSettings(chat_id),
+                                    chat_id,
+                                )
+                                .await,
                             )]]
                         } else {
                             Vec::new()
@@ -204,9 +207,10 @@ Tx: {tx_links} \\| [Token](https://nearblocks.io/nft-token/{contract_id}/{token_
                             let buttons = if chat_id.is_user() {
                                 vec![vec![InlineKeyboardButton::callback(
                                     "✏️ Edit accounts",
-                                    bot.to_callback_data(&TgCommand::WalletTrackingSettings(
+                                    bot.to_callback_data(
+                                        &TgCommand::WalletTrackingSettings(chat_id),
                                         chat_id,
-                                    ))
+                                    )
                                     .await,
                                 )]]
                             } else {
@@ -286,8 +290,11 @@ Tx: {tx_links}
                         let buttons = if chat_id.is_user() {
                             vec![vec![InlineKeyboardButton::callback(
                                 "✏️ Edit accounts",
-                                bot.to_callback_data(&TgCommand::WalletTrackingSettings(chat_id))
-                                    .await,
+                                bot.to_callback_data(
+                                    &TgCommand::WalletTrackingSettings(chat_id),
+                                    chat_id,
+                                )
+                                .await,
                             )]]
                         } else {
                             Vec::new()
@@ -346,8 +353,11 @@ Tx: {tx_links}
                         let buttons = if chat_id.is_user() {
                             vec![vec![InlineKeyboardButton::callback(
                                 "✏️ Edit accounts",
-                                bot.to_callback_data(&TgCommand::WalletTrackingSettings(chat_id))
-                                    .await,
+                                bot.to_callback_data(
+                                    &TgCommand::WalletTrackingSettings(chat_id),
+                                    chat_id,
+                                )
+                                .await,
                             )]]
                         } else {
                             Vec::new()
@@ -428,8 +438,11 @@ Tx: {tx_links}
                         let buttons = if chat_id.is_user() {
                             vec![vec![InlineKeyboardButton::callback(
                                 "✏️ Edit accounts",
-                                bot.to_callback_data(&TgCommand::WalletTrackingSettings(chat_id))
-                                    .await,
+                                bot.to_callback_data(
+                                    &TgCommand::WalletTrackingSettings(chat_id),
+                                    chat_id,
+                                )
+                                .await,
                             )]]
                         } else {
                             Vec::new()
@@ -569,8 +582,11 @@ impl XeonBotModule for WalletTrackingModule {
                     let message = "Invalid account ID\\. Try again\\.".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::WalletTrackingSettings(target_chat_id))
-                            .await,
+                        bot.to_callback_data(
+                            &TgCommand::WalletTrackingSettings(target_chat_id),
+                            user_id,
+                        )
+                        .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -583,10 +599,10 @@ impl XeonBotModule for WalletTrackingModule {
                         user_id,
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::WalletTrackingAddAccount(
-                            target_chat_id,
-                            account_id,
-                        ))
+                        &bot.to_callback_data(
+                            &TgCommand::WalletTrackingAddAccount(target_chat_id, account_id),
+                            user_id,
+                        )
                         .await,
                     ),
                     &mut None,
@@ -604,10 +620,10 @@ impl XeonBotModule for WalletTrackingModule {
                     );
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::WalletTrackingAccount(
-                            target_chat_id,
-                            account_id,
-                        ))
+                        bot.to_callback_data(
+                            &TgCommand::WalletTrackingAccount(target_chat_id, account_id),
+                            user_id,
+                        )
                         .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -621,11 +637,14 @@ impl XeonBotModule for WalletTrackingModule {
                         user_id,
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::WalletTrackingAccountSetName(
-                            target_chat_id,
-                            account_id,
-                            Some(name.to_string()),
-                        ))
+                        &bot.to_callback_data(
+                            &TgCommand::WalletTrackingAccountSetName(
+                                target_chat_id,
+                                account_id,
+                                Some(name.to_string()),
+                            ),
+                            user_id,
+                        )
                         .await,
                     ),
                     &mut None,
@@ -657,7 +676,6 @@ impl XeonBotModule for WalletTrackingModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingSettingsPage(
                                 target_chat_id,
                                 0,
@@ -722,7 +740,6 @@ impl XeonBotModule for WalletTrackingModule {
                     account_buttons.push(InlineKeyboardButton::callback(
                         tracked_wallet.display_name(account_id),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccount(
                                 target_chat_id,
                                 account_id.clone(),
@@ -746,7 +763,6 @@ impl XeonBotModule for WalletTrackingModule {
                         InlineKeyboardButton::callback(
                             "⬅️ Previous Page",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::WalletTrackingSettingsPage(
                                     target_chat_id,
                                     current_page.saturating_sub(1),
@@ -756,7 +772,6 @@ impl XeonBotModule for WalletTrackingModule {
                         InlineKeyboardButton::callback(
                             "Next Page ➡️",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::WalletTrackingSettingsPage(
                                     target_chat_id,
                                     current_page + 1,
@@ -768,14 +783,12 @@ impl XeonBotModule for WalletTrackingModule {
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "➕ Add an account",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::WalletTrackingAdd(target_chat_id))
                         .await,
                 )]);
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::ChatSettings(target_chat_id))
                         .await,
                 )]);
@@ -811,7 +824,6 @@ impl XeonBotModule for WalletTrackingModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingSettingsPage(
                                 target_chat_id,
                                 page_of_removed_account,
@@ -834,7 +846,6 @@ impl XeonBotModule for WalletTrackingModule {
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::WalletTrackingSettings(target_chat_id))
                         .await,
                 )]];
@@ -888,7 +899,6 @@ impl XeonBotModule for WalletTrackingModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccount(
                                 target_chat_id,
                                 account_id,
@@ -927,7 +937,6 @@ impl XeonBotModule for WalletTrackingModule {
                         InlineKeyboardButton::callback(
                             format!("{} FT", if tracked_wallet.ft { "🟢" } else { "🔴" }),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::WalletTrackingAccountToggleFt(
                                     target_chat_id,
                                     account_id.clone(),
@@ -938,7 +947,6 @@ impl XeonBotModule for WalletTrackingModule {
                         InlineKeyboardButton::callback(
                             format!("{} NFT", if tracked_wallet.nft { "🟢" } else { "🔴" }),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::WalletTrackingAccountToggleNft(
                                     target_chat_id,
                                     account_id.clone(),
@@ -951,7 +959,6 @@ impl XeonBotModule for WalletTrackingModule {
                         InlineKeyboardButton::callback(
                             format!("{} Swaps", if tracked_wallet.swaps { "🟢" } else { "🔴" }),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::WalletTrackingAccountToggleSwaps(
                                     target_chat_id,
                                     account_id.clone(),
@@ -969,7 +976,6 @@ impl XeonBotModule for WalletTrackingModule {
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::WalletTrackingAccountToggleTransaction(
                                         target_chat_id,
@@ -990,7 +996,6 @@ impl XeonBotModule for WalletTrackingModule {
                             }
                         ),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccountToggleStaking(
                                 target_chat_id,
                                 account_id.clone(),
@@ -1005,7 +1010,6 @@ impl XeonBotModule for WalletTrackingModule {
                             "✏️ Set name"
                         },
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccountEditName(
                                 target_chat_id,
                                 account_id.clone(),
@@ -1015,7 +1019,6 @@ impl XeonBotModule for WalletTrackingModule {
                     vec![InlineKeyboardButton::callback(
                         "🗑 Remove",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccountRemove(
                                 target_chat_id,
                                 account_id.clone(),
@@ -1025,7 +1028,6 @@ impl XeonBotModule for WalletTrackingModule {
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingSettingsPage(
                                 target_chat_id,
                                 subscriber.page_of_account(&account_id),
@@ -1060,7 +1062,6 @@ impl XeonBotModule for WalletTrackingModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccount(
                                 target_chat_id,
                                 account_id,
@@ -1095,7 +1096,6 @@ impl XeonBotModule for WalletTrackingModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccount(
                                 target_chat_id,
                                 account_id,
@@ -1130,7 +1130,6 @@ impl XeonBotModule for WalletTrackingModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccount(
                                 target_chat_id,
                                 account_id,
@@ -1169,7 +1168,6 @@ impl XeonBotModule for WalletTrackingModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccount(
                                 target_chat_id,
                                 account_id,
@@ -1204,7 +1202,6 @@ impl XeonBotModule for WalletTrackingModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccount(
                                 target_chat_id,
                                 account_id,
@@ -1238,7 +1235,6 @@ impl XeonBotModule for WalletTrackingModule {
                     buttons.push(vec![InlineKeyboardButton::callback(
                         "🗑 Remove name",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccountSetName(
                                 target_chat_id,
                                 account_id.clone(),
@@ -1250,7 +1246,6 @@ impl XeonBotModule for WalletTrackingModule {
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::WalletTrackingAccount(
                             target_chat_id,
                             account_id.clone(),
@@ -1295,7 +1290,6 @@ impl XeonBotModule for WalletTrackingModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::WalletTrackingAccount(
                                 target_chat_id,
                                 account_id,

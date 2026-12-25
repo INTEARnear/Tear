@@ -35,8 +35,7 @@ pub async fn handle_button(
         let message = format!("Failed to delete the message: {err}");
         let buttons = vec![vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            ctx.bot()
-                .to_callback_data(&TgCommand::AiModerator(target_chat_id))
+            ctx.to_callback_data(&TgCommand::AiModerator(target_chat_id))
                 .await,
         )]];
         let reply_markup = InlineKeyboardMarkup::new(buttons);

@@ -21,7 +21,7 @@ use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use teloxide::payloads::SendMessageSetters;
 use teloxide::payloads::SendPhotoSetters;
-use teloxide::payloads::{AnswerInlineQuerySetters, SendAudioSetters};
+use teloxide::payloads::{AnswerCallbackQuerySetters, AnswerInlineQuerySetters, SendAudioSetters};
 use teloxide::payloads::{EditMessageTextSetters, SendDocumentSetters};
 use teloxide::prelude::CallbackQuery;
 use teloxide::prelude::Dispatcher;
@@ -71,7 +71,7 @@ macro_rules! attach_thread_id {
 
 pub type TgBot = CacheMe<Throttle<Bot>>;
 
-/// Use this as callback data if you're 100% sure that the callback data will never be used
+/// Use this as callback data if you're 100% sure that the callback data will never be used.
 pub const DONT_CARE: &str = "dontcare";
 pub const BASE_REFERRAL_SHARE: f64 = 0.25;
 pub const TEAR_STAKING_CONTRACT_ID: &str = "stakeyourtears.intear.near";
@@ -820,6 +820,28 @@ impl BotData {
             while let Some(callback_query) = callback_query_receiver.recv().await {
                 let xeon = Arc::clone(&xeon);
                 tokio::spawn(async move {
+                    if let Some(data) = &callback_query.data
+                        && data != DONT_CARE
+                    {
+                        let bot = xeon.bot(&me).unwrap();
+                        let chat_id = callback_query.message.as_ref().map(|m| m.chat().id);
+                        if let Err(err) = bot
+                            .parse_callback_data(data, callback_query.from.id, chat_id)
+                            .await
+                        {
+                            warn!("Rejected callback data {data}: {err:?}");
+                            if let Err(err) = bot
+                                .bot()
+                                .answer_callback_query(callback_query.id)
+                                .text("This button is too old or isn't for you. Try opening the menu again")
+                                .show_alert(true)
+                                .await
+                            {
+                                warn!("Error answering a rejected callback query: {err:?}");
+                            }
+                            return;
+                        }
+                    }
                     match (
                         callback_query.data,
                         callback_query.message,
@@ -1178,8 +1200,12 @@ impl BotData {
         Ok(b58)
     }
 
-    pub async fn to_callback_data(&self, data: &TgCommand) -> String {
-        let data = serde_json::to_string(data).unwrap();
+    pub async fn to_callback_data(
+        &self,
+        data: &TgCommand,
+        presser: impl Into<ButtonPresser>,
+    ) -> String {
+        let data = serde_json::to_string(&(presser.into(), data)).unwrap();
         self.create_hash_reference(data)
             .await
             .expect("Error creating callback data")
@@ -1211,12 +1237,32 @@ impl BotData {
             .await
     }
 
-    pub async fn parse_callback_data(&self, b58: &str) -> Result<TgCommand, anyhow::Error> {
+    /// `chat_id` is `None` for buttons of inline messages, Telegram doesn't say where those are.
+    pub async fn parse_callback_data(
+        &self,
+        b58: &str,
+        pressed_by: UserId,
+        chat_id: Option<ChatId>,
+    ) -> Result<TgCommand, anyhow::Error> {
         let data = self
             .get_hash_reference(b58)
             .await
             .ok_or_else(|| anyhow::anyhow!("Callback data cannot be restored"))?;
-        Ok(serde_json::from_str(&data)?)
+        let (presser, command) = serde_json::from_str::<(ButtonPresser, TgCommand)>(&data)?;
+        let is_allowed = match presser {
+            ButtonPresser::User(user_id) => {
+                user_id == pressed_by && chat_id.is_none_or(|c| c.as_user() == Some(user_id))
+            }
+            ButtonPresser::UserIn(user_id, allowed_chat_id) => {
+                user_id == pressed_by && chat_id == Some(allowed_chat_id)
+            }
+            ButtonPresser::AnyoneIn(allowed_chat_id) => chat_id == Some(allowed_chat_id),
+        };
+        anyhow::ensure!(
+            is_allowed,
+            "User {pressed_by} in {chat_id:?} pressed a button made for {presser:?}"
+        );
+        Ok(command)
     }
 
     pub async fn parse_payment_payload(
@@ -1597,6 +1643,47 @@ pub struct MigrationData {
     pub chat_id: NotificationDestination,
 }
 
+/// Who can press a button, and where. It's a part of what callback data is a hash of, so everyone
+/// gets their own callback data for the same command.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum ButtonPresser {
+    /// In the bot's DM or in an inline message
+    User(UserId),
+    UserIn(UserId, ChatId),
+    AnyoneIn(ChatId),
+}
+
+impl From<UserId> for ButtonPresser {
+    fn from(user_id: UserId) -> Self {
+        Self::User(user_id)
+    }
+}
+
+impl From<(UserId, ChatId)> for ButtonPresser {
+    fn from((user_id, chat_id): (UserId, ChatId)) -> Self {
+        if chat_id.is_user() {
+            Self::User(user_id)
+        } else {
+            Self::UserIn(user_id, chat_id)
+        }
+    }
+}
+
+impl From<ChatId> for ButtonPresser {
+    fn from(chat_id: ChatId) -> Self {
+        match chat_id.as_user() {
+            Some(user_id) => Self::User(user_id),
+            None => Self::AnyoneIn(chat_id),
+        }
+    }
+}
+
+impl From<NotificationDestination> for ButtonPresser {
+    fn from(destination: NotificationDestination) -> Self {
+        destination.chat_id().into()
+    }
+}
+
 pub struct TgCallbackContext<'a> {
     bot: &'a BotData,
     user_id: UserId,
@@ -1646,7 +1733,15 @@ impl<'a> TgCallbackContext<'a> {
         if self.data == DONT_CARE {
             return Err(anyhow::anyhow!("Tried to parse DONT_CARE callback data"));
         }
-        self.bot.parse_callback_data(self.data).await
+        self.bot
+            .parse_callback_data(self.data, self.user_id, Some(self.chat_id.chat_id()))
+            .await
+    }
+
+    pub async fn to_callback_data(&self, data: &TgCommand) -> String {
+        self.bot
+            .to_callback_data(data, (self.user_id, self.chat_id.chat_id()))
+            .await
     }
 
     pub async fn edit_or_send(

@@ -435,10 +435,8 @@ impl FtBuybotModule {
                                         vec![vec![InlineKeyboardButton::callback(
                                             "🛠 Configure notifications",
                                             bot.to_callback_data(
-                                                &TgCommand::FtNotificationsConfigureSubscription(
-                                                    chat_id,
-                                                    token.clone(),
-                                                ),
+                                                &TgCommand::FtNotificationsConfigureSubscription(chat_id, token.clone()),
+                                                chat_id,
                                             )
                                             .await,
                                         )]]
@@ -684,6 +682,7 @@ impl FtBuybotModule {
                                                 chat_id,
                                                 Token::TokenId(token_main.clone()),
                                             ),
+                                            chat_id,
                                         )
                                         .await,
                                     )]]
@@ -853,6 +852,7 @@ impl FtBuybotModule {
                                                 chat_id,
                                                 token.clone(),
                                             ),
+                                            chat_id,
                                         )
                                         .await,
                                     )]]
@@ -1682,10 +1682,8 @@ impl XeonBotModule for FtBuybotModule {
                                     let message = "This auction doesn't exist\\! This error could happen because either:\n\\- The meme has already launched\\. In this case, try to enter its ticker instead of link\n\\- The meme has failed to launch, it can't be traded\n\\- Something went wrong on our side, send your link to @intearchat to resolve the issue".to_string();
                                     let buttons = vec![vec![InlineKeyboardButton::callback(
                                         "⬅️ Cancel",
-                                        bot.to_callback_data(&TgCommand::FtNotificationsSettings(
-                                            target_chat_id,
-                                        ))
-                                        .await,
+                                        bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id), user_id)
+                                            .await,
                                     )]];
                                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -1705,10 +1703,8 @@ impl XeonBotModule for FtBuybotModule {
                         let message = "Invalid link\\! Try something like this: `https://meme.cooking/meme/1`".to_string();
                         let buttons = vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::FtNotificationsSettings(
-                                target_chat_id,
-                            ))
-                            .await,
+                            bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id), user_id)
+                                .await,
                         )]];
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
                         bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -1735,7 +1731,7 @@ impl XeonBotModule for FtBuybotModule {
                         "No tokens found\\. Try entering the token contract address".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id))
+                        bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id), user_id)
                             .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -1762,16 +1758,19 @@ impl XeonBotModule for FtBuybotModule {
                                 token.account_id.to_string()
                             }
                         ),
-                        bot.to_callback_data(&TgCommand::FtNotificationsAddSubscribtionConfirm(
-                            target_chat_id,
-                            Token::TokenId(token.account_id),
-                        ))
+                        bot.to_callback_data(
+                            &TgCommand::FtNotificationsAddSubscribtionConfirm(
+                                target_chat_id,
+                                Token::TokenId(token.account_id),
+                            ),
+                            user_id,
+                        )
                         .await,
                     )]);
                 }
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
-                    bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id))
+                    bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id), user_id)
                         .await,
                 )]);
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -1797,10 +1796,8 @@ impl XeonBotModule for FtBuybotModule {
                             InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Cancel",
                                 bot.to_callback_data(
-                                    &TgCommand::FtNotificationsChangeSubscriptionAttachments(
-                                        target_chat_id,
-                                        token_id,
-                                    ),
+                                    &TgCommand::FtNotificationsChangeSubscriptionAttachments(target_chat_id, token_id),
+                                    user_id,
                                 )
                                 .await,
                             )]]);
@@ -1815,10 +1812,8 @@ impl XeonBotModule for FtBuybotModule {
                                     let message = "You can't enter token amounts while your meme\\.cooking token is still not launched\\. Try entering the USD amount instead".to_string();
                                     let buttons = vec![vec![InlineKeyboardButton::callback(
                                         "⬅️ Cancel",
-                                        bot.to_callback_data(&TgCommand::FtNotificationsSettings(
-                                            target_chat_id,
-                                        ))
-                                        .await,
+                                        bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id), user_id)
+                                            .await,
                                     )]];
                                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -1835,10 +1830,8 @@ impl XeonBotModule for FtBuybotModule {
                                         InlineKeyboardButton::callback(
                                             "⬅️ Cancel",
                                             bot.to_callback_data(
-                                                &TgCommand::FtNotificationsChangeSubscriptionAttachmentsAmounts(
-                                                    target_chat_id,
-                                                    token_id,
-                                                ),
+                                                &TgCommand::FtNotificationsChangeSubscriptionAttachmentsAmounts(target_chat_id, token_id),
+                                                user_id,
                                             )
                                             .await,
                                         ),
@@ -1855,10 +1848,8 @@ impl XeonBotModule for FtBuybotModule {
                                 InlineKeyboardButton::callback(
                                     "⬅️ Cancel",
                                     bot.to_callback_data(
-                                        &TgCommand::FtNotificationsChangeSubscriptionAttachments(
-                                            target_chat_id,
-                                            token_id,
-                                        ),
+                                        &TgCommand::FtNotificationsChangeSubscriptionAttachments(target_chat_id, token_id),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -1879,10 +1870,8 @@ impl XeonBotModule for FtBuybotModule {
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
                             bot.to_callback_data(
-                                &TgCommand::FtNotificationsChangeSubscriptionAttachments(
-                                    target_chat_id,
-                                    token_id,
-                                ),
+                                &TgCommand::FtNotificationsChangeSubscriptionAttachments(target_chat_id, token_id),
+                                user_id,
                             )
                             .await,
                         )]]);
@@ -1925,10 +1914,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -1967,10 +1956,8 @@ impl XeonBotModule for FtBuybotModule {
                                 InlineKeyboardButton::callback(
                                     "⬅️ Cancel",
                                     bot.to_callback_data(
-                                        &TgCommand::FtNotificationsConfigureSubscription(
-                                            target_chat_id,
-                                            token_id,
-                                        ),
+                                        &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -1991,10 +1978,8 @@ impl XeonBotModule for FtBuybotModule {
                             InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Back",
                                 bot.to_callback_data(
-                                    &TgCommand::FtNotificationsConfigureSubscription(
-                                        target_chat_id,
-                                        token_id,
-                                    ),
+                                    &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                    user_id,
                                 )
                                 .await,
                             )]]);
@@ -2010,10 +1995,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2023,10 +2008,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2061,10 +2046,8 @@ impl XeonBotModule for FtBuybotModule {
                                 InlineKeyboardButton::callback(
                                     "⬅️ Cancel",
                                     bot.to_callback_data(
-                                        &TgCommand::FtNotificationsConfigureSubscription(
-                                            target_chat_id,
-                                            token_id,
-                                        ),
+                                        &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -2086,10 +2069,8 @@ impl XeonBotModule for FtBuybotModule {
                             InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Back",
                                 bot.to_callback_data(
-                                    &TgCommand::FtNotificationsConfigureSubscription(
-                                        target_chat_id,
-                                        token_id,
-                                    ),
+                                    &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                    user_id,
                                 )
                                 .await,
                             )]]);
@@ -2105,10 +2086,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2118,10 +2099,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2137,10 +2118,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2160,10 +2141,8 @@ impl XeonBotModule for FtBuybotModule {
                                     InlineKeyboardButton::callback(
                                         "⬅️ Cancel",
                                         bot.to_callback_data(
-                                            &TgCommand::FtNotificationsConfigureSubscription(
-                                                target_chat_id,
-                                                token_id.clone(),
-                                            ),
+                                            &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id.clone()),
+                                            user_id,
                                         )
                                         .await,
                                     ),
@@ -2178,10 +2157,8 @@ impl XeonBotModule for FtBuybotModule {
                                 InlineKeyboardButton::callback(
                                     "⬅️ Cancel",
                                     bot.to_callback_data(
-                                        &TgCommand::FtNotificationsConfigureSubscription(
-                                            target_chat_id,
-                                            token_id.clone(),
-                                        ),
+                                        &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id.clone()),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -2219,10 +2196,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2241,10 +2218,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2262,10 +2239,8 @@ impl XeonBotModule for FtBuybotModule {
                                 InlineKeyboardButton::callback(
                                     "⬅️ Cancel",
                                     bot.to_callback_data(
-                                        &TgCommand::FtNotificationsConfigureSubscription(
-                                            target_chat_id,
-                                            token_id.clone(),
-                                        ),
+                                        &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id.clone()),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -2283,10 +2258,8 @@ impl XeonBotModule for FtBuybotModule {
                             InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Cancel",
                                 bot.to_callback_data(
-                                    &TgCommand::FtNotificationsConfigureSubscription(
-                                        target_chat_id,
-                                        token_id.clone(),
-                                    ),
+                                    &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id.clone()),
+                                    user_id,
                                 )
                                 .await,
                             )]]);
@@ -2317,10 +2290,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2345,10 +2318,8 @@ impl XeonBotModule for FtBuybotModule {
                                 let message = "You can't enter token amounts while your meme\\.cooking token is still not launched\\. Try entering the USD amount instead".to_string();
                                 let buttons = vec![vec![InlineKeyboardButton::callback(
                                     "⬅️ Cancel",
-                                    bot.to_callback_data(&TgCommand::FtNotificationsSettings(
-                                        target_chat_id,
-                                    ))
-                                    .await,
+                                    bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id), user_id)
+                                        .await,
                                 )]];
                                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                                 bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2380,10 +2351,8 @@ impl XeonBotModule for FtBuybotModule {
                                 InlineKeyboardButton::callback(
                                     "⬅️ Back",
                                     bot.to_callback_data(
-                                        &TgCommand::FtNotificationsConfigureSubscription(
-                                            target_chat_id,
-                                            token_id,
-                                        ),
+                                        &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                        user_id,
                                     )
                                     .await,
                                 ),
@@ -2399,10 +2368,8 @@ impl XeonBotModule for FtBuybotModule {
                             InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Cancel",
                                 bot.to_callback_data(
-                                    &TgCommand::FtNotificationsConfigureSubscription(
-                                        target_chat_id,
-                                        token_id,
-                                    ),
+                                    &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                    user_id,
                                 )
                                 .await,
                             )]]);
@@ -2488,10 +2455,10 @@ impl XeonBotModule for FtBuybotModule {
                         chat_id.as_user().unwrap(),
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
-                            target_chat_id,
-                            token_id,
-                        ))
+                        &bot.to_callback_data(
+                            &TgCommand::FtNotificationsComponentEmojis(target_chat_id, token_id),
+                            chat_id.as_user().unwrap(),
+                        )
                         .await,
                     ),
                     &mut None,
@@ -2542,10 +2509,8 @@ impl XeonBotModule for FtBuybotModule {
                                 chat_id,
                                 None,
                                 &bot.to_callback_data(
-                                    &TgCommand::FtNotificationsComponentWhaleAlert(
-                                        target_chat_id,
-                                        token_id,
-                                    ),
+                                    &TgCommand::FtNotificationsComponentWhaleAlert(target_chat_id, token_id),
+                                    chat_id.as_user().unwrap(),
                                 )
                                 .await,
                             ),
@@ -2558,10 +2523,8 @@ impl XeonBotModule for FtBuybotModule {
                             InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Cancel",
                                 bot.to_callback_data(
-                                    &TgCommand::FtNotificationsComponentWhaleAlert(
-                                        target_chat_id,
-                                        token_id,
-                                    ),
+                                    &TgCommand::FtNotificationsComponentWhaleAlert(target_chat_id, token_id),
+                                    user_id,
                                 )
                                 .await,
                             )]]);
@@ -2573,10 +2536,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::FtNotificationsComponentWhaleAlert(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsComponentWhaleAlert(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2632,10 +2595,8 @@ impl XeonBotModule for FtBuybotModule {
                         chat_id,
                         None,
                         &bot.to_callback_data(
-                            &TgCommand::FtNotificationsComponentFullyDilutedValuation(
-                                target_chat_id,
-                                token_id,
-                            ),
+                            &TgCommand::FtNotificationsComponentFullyDilutedValuation(target_chat_id, token_id),
+                            chat_id.as_user().unwrap(),
                         )
                         .await,
                     ),
@@ -2713,10 +2674,8 @@ impl XeonBotModule for FtBuybotModule {
                             chat_id,
                             None,
                             &bot.to_callback_data(
-                                &TgCommand::FtNotificationsComponentFullyDilutedValuation(
-                                    target_chat_id,
-                                    token_id,
-                                ),
+                                &TgCommand::FtNotificationsComponentFullyDilutedValuation(target_chat_id, token_id),
+                                chat_id.as_user().unwrap(),
                             )
                             .await,
                         ),
@@ -2728,10 +2687,8 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup = InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         bot.to_callback_data(
-                            &TgCommand::FtNotificationsComponentFullyDilutedValuation(
-                                target_chat_id,
-                                token_id,
-                            ),
+                            &TgCommand::FtNotificationsComponentFullyDilutedValuation(target_chat_id, token_id),
+                            user_id,
                         )
                         .await,
                     )]]);
@@ -2753,10 +2710,8 @@ impl XeonBotModule for FtBuybotModule {
                             let message = "You can't enter token amounts while your meme\\.cooking token is still not launched\\. Try entering the USD amount instead".to_string();
                             let buttons = vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Cancel",
-                                bot.to_callback_data(&TgCommand::FtNotificationsSettings(
-                                    target_chat_id,
-                                ))
-                                .await,
+                                bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id), user_id)
+                                    .await,
                             )]];
                             let reply_markup = InlineKeyboardMarkup::new(buttons);
                             bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2797,10 +2752,10 @@ impl XeonBotModule for FtBuybotModule {
                             chat_id.as_user().unwrap(),
                             chat_id,
                             None,
-                            &bot.to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            &bot.to_callback_data(
+                                &TgCommand::FtNotificationsComponentEmojis(target_chat_id, token_id),
+                                chat_id.as_user().unwrap(),
+                            )
                             .await,
                         ),
                         &mut None,
@@ -2812,10 +2767,10 @@ impl XeonBotModule for FtBuybotModule {
                     let reply_markup =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token_id),
+                                user_id,
+                            )
                             .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -2856,7 +2811,6 @@ impl XeonBotModule for FtBuybotModule {
                     vec![InlineKeyboardButton::callback(
                         "➕ Add a token",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsAddSubscribtion(
                                 target_chat_id,
                             ))
@@ -2865,7 +2819,6 @@ impl XeonBotModule for FtBuybotModule {
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::ChatSettings(target_chat_id))
                             .await,
                     )],
@@ -2882,7 +2835,6 @@ impl XeonBotModule for FtBuybotModule {
                             let button = InlineKeyboardButton::callback(
                                 meta.name,
                                 context
-                                    .bot()
                                     .to_callback_data(
                                         &TgCommand::FtNotificationsConfigureSubscription(
                                             target_chat_id,
@@ -2942,7 +2894,6 @@ Examples:
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id))
                         .await,
                 )]];
@@ -3000,7 +2951,6 @@ Examples:
                             InlineKeyboardButton::callback(
                                 format!("{} Buys", if subscribed_token.buys { "✅" } else { "❌" }),
                                 context
-                                    .bot()
                                     .to_callback_data(&if subscribed_token.buys {
                                         TgCommand::FtNotificationsDisableSubscriptionBuys(
                                             target_chat_id,
@@ -3020,7 +2970,6 @@ Examples:
                                     if subscribed_token.sells { "✅" } else { "❌" }
                                 ),
                                 context
-                                    .bot()
                                     .to_callback_data(&if subscribed_token.sells {
                                         TgCommand::FtNotificationsDisableSubscriptionSells(
                                             target_chat_id,
@@ -3051,7 +3000,6 @@ Examples:
                                     }
                                 ),
                                 context
-                                    .bot()
                                     .to_callback_data(&if subscribed_token.lp_add {
                                         TgCommand::FtNotificationsDisableSubscriptionLpAdd(
                                             target_chat_id,
@@ -3080,7 +3028,6 @@ Examples:
                                     }
                                 ),
                                 context
-                                    .bot()
                                     .to_callback_data(&if subscribed_token.lp_remove {
                                         TgCommand::FtNotificationsDisableSubscriptionLpRemove(
                                             target_chat_id,
@@ -3110,7 +3057,6 @@ Examples:
                                     }
                                 ),
                                 context
-                                    .bot()
                                     .to_callback_data(
                                         &TgCommand::FtNotificationsChangeSubscriptionAttachments(
                                             target_chat_id,
@@ -3132,7 +3078,6 @@ Examples:
                                     }
                                 ),
                                 context
-                                    .bot()
                                     .to_callback_data(
                                         &TgCommand::FtNotificationsChangeSubscriptionMinAmount(
                                             target_chat_id,
@@ -3145,7 +3090,6 @@ Examples:
                         vec![InlineKeyboardButton::callback(
                             "🎨 Customize message",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsComponents(
                                     target_chat_id,
                                     token_id.clone(),
@@ -3156,7 +3100,6 @@ Examples:
                             InlineKeyboardButton::callback(
                                 "👀 Preview",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::FtNotificationsPreview(
                                         target_chat_id,
                                         token_id.clone(),
@@ -3166,7 +3109,6 @@ Examples:
                             InlineKeyboardButton::callback(
                                 "🗑 Remove",
                                 context
-                                    .bot()
                                     .to_callback_data(
                                         &TgCommand::FtNotificationsRemoveSubscription(
                                             target_chat_id,
@@ -3179,7 +3121,6 @@ Examples:
                         vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsSettings(
                                     target_chat_id,
                                 ))
@@ -3193,7 +3134,6 @@ Examples:
                                 InlineKeyboardButton::callback(
                                     "⏹ Buttons",
                                     context
-                                        .bot()
                                         .to_callback_data(&TgCommand::FtNotificationsEditButtons(
                                             target_chat_id,
                                             token_id.clone(),
@@ -3203,7 +3143,6 @@ Examples:
                                 InlineKeyboardButton::callback(
                                     "🔗 Links",
                                     context
-                                        .bot()
                                         .to_callback_data(&TgCommand::FtNotificationsEditLinks(
                                             target_chat_id,
                                             token_id.clone(),
@@ -3241,7 +3180,6 @@ Examples:
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                             target_chat_id,
                             token_id.clone(),
@@ -3283,7 +3221,6 @@ Examples:
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -3326,7 +3263,6 @@ Examples:
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -3375,7 +3311,6 @@ Examples:
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -3418,7 +3353,6 @@ Examples:
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -3467,7 +3401,6 @@ Examples:
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -3510,7 +3443,6 @@ Examples:
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -3553,7 +3485,6 @@ Examples:
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -3596,7 +3527,6 @@ Examples:
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -3642,7 +3572,6 @@ Examples:
                     InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id))
                             .await,
                     )]]);
@@ -3695,7 +3624,6 @@ Examples:
                 let mut buttons = vec![vec![InlineKeyboardButton::callback(
                     "✏️ Edit amounts",
                     context
-                        .bot()
                         .to_callback_data(
                             &TgCommand::FtNotificationsChangeSubscriptionAttachmentsAmounts(
                                 target_chat_id,
@@ -3744,7 +3672,7 @@ Examples:
                     for (text, command) in row {
                         row_buttons.push(InlineKeyboardButton::callback(
                             text,
-                            context.bot().to_callback_data(&command).await,
+                            context.to_callback_data(&command).await,
                         ));
                     }
                     buttons.push(row_buttons);
@@ -3752,7 +3680,6 @@ Examples:
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                             target_chat_id,
                             token_id.clone(),
@@ -3789,7 +3716,6 @@ Examples:
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                             target_chat_id,
                             token_id.clone(),
@@ -3826,7 +3752,6 @@ Examples:
                             InlineKeyboardButton::callback(
                                 "🖼 Image",
                                 context
-                                    .bot()
                                     .to_callback_data(
                                         &TgCommand::FtNotificationsSubscriptionAttachmentPhoto(
                                             target_chat_id,
@@ -3839,7 +3764,6 @@ Examples:
                             InlineKeyboardButton::callback(
                                 "🎞 GIF",
                                 context
-                                    .bot()
                                     .to_callback_data(
                                         &TgCommand::FtNotificationsSubscriptionAttachmentAnimation(
                                             target_chat_id,
@@ -3854,7 +3778,6 @@ Examples:
                             InlineKeyboardButton::callback(
                                 "❌ No attachment",
                                 context
-                                    .bot()
                                     .to_callback_data(
                                         &TgCommand::FtNotificationsSubscriptionAttachmentNone(
                                             target_chat_id,
@@ -3867,7 +3790,6 @@ Examples:
                             InlineKeyboardButton::callback(
                                 "⬅️ Back",
                                 context
-                                    .bot()
                                     .to_callback_data(
                                         &TgCommand::FtNotificationsConfigureSubscription(
                                             target_chat_id,
@@ -3909,7 +3831,6 @@ Examples:
                             InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Cancel",
                                 context
-                                    .bot()
                                     .to_callback_data(
                                         &TgCommand::FtNotificationsConfigureSubscription(
                                             target_chat_id,
@@ -3936,7 +3857,6 @@ Examples:
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -3973,7 +3893,6 @@ Examples:
                     InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -4008,7 +3927,6 @@ Examples:
                     InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                 target_chat_id,
                                 token_id,
@@ -4091,7 +4009,6 @@ Message Preview:
                         let buttons = vec![vec![InlineKeyboardButton::callback(
                             "🛠 Configure notifications",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4182,7 +4099,6 @@ Current buttons:
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4246,7 +4162,6 @@ One link per line, you can have any amount of links\\.
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4302,7 +4217,6 @@ One link per line, you can have any amount of links\\.
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4323,7 +4237,6 @@ One link per line, you can have any amount of links\\.
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4346,7 +4259,6 @@ One link per line, you can have any amount of links\\.
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsComponentPrice(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4367,7 +4279,6 @@ One link per line, you can have any amount of links\\.
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsComponentAmount(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4389,7 +4300,6 @@ One link per line, you can have any amount of links\\.
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::FtNotificationsComponentFullyDilutedValuation(
                                         target_chat_id,
@@ -4412,7 +4322,6 @@ One link per line, you can have any amount of links\\.
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsComponentWhaleAlert(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4435,7 +4344,6 @@ One link per line, you can have any amount of links\\.
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::FtNotificationsComponentContractAddress(
                                         target_chat_id,
@@ -4458,7 +4366,6 @@ One link per line, you can have any amount of links\\.
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsComponentNearPrice(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4470,7 +4377,6 @@ One link per line, you can have any amount of links\\.
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "🔃 Reorder",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsReorderComponents(
                             target_chat_id,
                             token_id.clone(),
@@ -4481,7 +4387,6 @@ One link per line, you can have any amount of links\\.
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
                             target_chat_id,
                             token_id,
@@ -4532,7 +4437,6 @@ One link per line, you can have any amount of links\\.
                             }
                         ),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsReorderComponents1(
                                 target_chat_id,
                                 token_id.clone(),
@@ -4551,7 +4455,6 @@ One link per line, you can have any amount of links\\.
                     match mode {
                         ReorderMode::Swap => {
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsReorderComponents(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4561,7 +4464,6 @@ One link per line, you can have any amount of links\\.
                         }
                         ReorderMode::MoveAfter => {
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsReorderComponents(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4574,7 +4476,6 @@ One link per line, you can have any amount of links\\.
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsComponents(
                             target_chat_id,
                             token_id,
@@ -4634,7 +4535,6 @@ One link per line, you can have any amount of links\\.
                             }
                         ),
                         context
-                            .bot()
                             .to_callback_data(&if first == i {
                                 TgCommand::FtNotificationsReorderComponents(
                                     target_chat_id,
@@ -4662,7 +4562,6 @@ One link per line, you can have any amount of links\\.
                     match mode {
                         ReorderMode::Swap => {
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsReorderComponents(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4672,7 +4571,6 @@ One link per line, you can have any amount of links\\.
                         }
                         ReorderMode::MoveAfter => {
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsReorderComponents(
                                     target_chat_id,
                                     token_id.clone(),
@@ -4685,7 +4583,6 @@ One link per line, you can have any amount of links\\.
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsComponents(
                             target_chat_id,
                             token_id,
@@ -4757,7 +4654,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsReorderComponents(
                                 target_chat_id,
                                 token_id,
@@ -4804,7 +4700,6 @@ One link per line, you can have any amount of links\\.
                             "➕ Enable"
                         },
                         context
-                            .bot()
                             .to_callback_data(&match enabled {
                                 true => TgCommand::FtNotificationsComponentPriceDisable(
                                     target_chat_id,
@@ -4820,7 +4715,6 @@ One link per line, you can have any amount of links\\.
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponents(
                                 target_chat_id,
                                 token_id,
@@ -4870,7 +4764,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentPrice(
                                 target_chat_id,
                                 token_id,
@@ -4916,7 +4809,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentPrice(
                                 target_chat_id,
                                 token_id,
@@ -4993,7 +4885,6 @@ One link per line, you can have any amount of links\\.
                         "➕ Enable"
                     },
                     context
-                        .bot()
                         .to_callback_data(&match fdv_component {
                             Some(_) => {
                                 TgCommand::FtNotificationsComponentFullyDilutedValuationDisable(
@@ -5021,7 +4912,6 @@ One link per line, you can have any amount of links\\.
                             }
                         ),
                         context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::FtNotificationsComponentFullyDilutedValuationCycle(
                                     target_chat_id,
@@ -5038,7 +4928,6 @@ One link per line, you can have any amount of links\\.
                                 buttons.push(vec![InlineKeyboardButton::callback(
                                     format!("📝 Excluded Addresses ({})", excluded.len()),
                                     context
-                                        .bot()
                                         .to_callback_data(&TgCommand::FtNotificationsComponentFullyDilutedValuationEditExcludedAddresses(
                                             target_chat_id,
                                             token_id.clone(),
@@ -5050,7 +4939,6 @@ One link per line, you can have any amount of links\\.
                                 buttons.push(vec![InlineKeyboardButton::callback(
                                     format!("🔢 Fixed Supply: {}", format_tokens(amount.0, &token_id, None).await),
                                     context
-                                        .bot()
                                         .to_callback_data(&TgCommand::FtNotificationsComponentFullyDilutedValuationEditFixedSupply(
                                             target_chat_id,
                                             token_id.clone(),
@@ -5066,7 +4954,6 @@ One link per line, you can have any amount of links\\.
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsComponents(
                             target_chat_id,
                             token_id,
@@ -5123,7 +5010,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::FtNotificationsComponentFullyDilutedValuation(
                                     target_chat_id,
@@ -5174,7 +5060,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::FtNotificationsComponentFullyDilutedValuation(
                                     target_chat_id,
@@ -5264,7 +5149,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::FtNotificationsComponentFullyDilutedValuation(
                                     target_chat_id,
@@ -5300,7 +5184,6 @@ One link per line, you can have any amount of links\\.
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(
                             &TgCommand::FtNotificationsComponentFullyDilutedValuation(
                                 target_chat_id,
@@ -5336,7 +5219,6 @@ One link per line, you can have any amount of links\\.
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(
                             &TgCommand::FtNotificationsComponentFullyDilutedValuation(
                                 target_chat_id,
@@ -5383,7 +5265,6 @@ One link per line, you can have any amount of links\\.
                             "➕ Enable"
                         },
                         context
-                            .bot()
                             .to_callback_data(&match enabled {
                                 true => TgCommand::FtNotificationsComponentContractAddressDisable(
                                     target_chat_id,
@@ -5399,7 +5280,6 @@ One link per line, you can have any amount of links\\.
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponents(
                                 target_chat_id,
                                 token_id,
@@ -5451,7 +5331,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentContractAddress(
                                 target_chat_id,
                                 token_id,
@@ -5497,7 +5376,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentContractAddress(
                                 target_chat_id,
                                 token_id,
@@ -5543,7 +5421,6 @@ One link per line, you can have any amount of links\\.
                             "➕ Enable"
                         },
                         context
-                            .bot()
                             .to_callback_data(&match enabled {
                                 true => TgCommand::FtNotificationsComponentNearPriceDisable(
                                     target_chat_id,
@@ -5559,7 +5436,6 @@ One link per line, you can have any amount of links\\.
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponents(
                                 target_chat_id,
                                 token_id,
@@ -5611,7 +5487,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentNearPrice(
                                 target_chat_id,
                                 token_id,
@@ -5657,7 +5532,6 @@ One link per line, you can have any amount of links\\.
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentNearPrice(
                                 target_chat_id,
                                 token_id,
@@ -5722,7 +5596,6 @@ Current emojis: {}
                             "➕ Enable"
                         },
                         context
-                            .bot()
                             .to_callback_data(&match emoji_component {
                                 Some(_) => TgCommand::FtNotificationsComponentEmojisDisable(
                                     target_chat_id,
@@ -5745,7 +5618,6 @@ Current emojis: {}
                             }
                         ),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentEmojisEditEmojis(
                                 target_chat_id,
                                 token_id.clone(),
@@ -5769,7 +5641,6 @@ Current emojis: {}
                             }
                         ),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentEmojisEditAmountFormulaLinearStep(
                                 target_chat_id,
                                 token_id.clone(),
@@ -5790,7 +5661,6 @@ Current emojis: {}
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::FtNotificationsComponentEmojisEditDistributionSet(target_chat_id, token_id.clone(), if let Some(FtBuybotComponent::Emojis { distribution, .. }) = emoji_component {
                                     match distribution {
                                         EmojiDistribution::Sequential => EmojiDistribution::Random,
@@ -5805,7 +5675,6 @@ Current emojis: {}
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponents(
                                 target_chat_id,
                                 token_id,
@@ -5860,7 +5729,6 @@ Current emojis: {}
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
                             target_chat_id,
                             token_id,
@@ -5893,7 +5761,6 @@ Current emojis: {}
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
                             target_chat_id,
                             token_id,
@@ -5949,7 +5816,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
                                 target_chat_id,
                                 token_id,
@@ -6008,7 +5874,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
                                 target_chat_id,
                                 token_id,
@@ -6054,7 +5919,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
                                 target_chat_id,
                                 token_id,
@@ -6105,7 +5969,6 @@ Current emojis: {}
                         "➕ Enable"
                     },
                     context
-                        .bot()
                         .to_callback_data(&match trader_component {
                             Some(_) => TgCommand::FtNotificationsComponentTraderDisable(
                                 target_chat_id,
@@ -6136,7 +5999,6 @@ Current emojis: {}
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::FtNotificationsComponentTraderNewHolderCycle(
                                         target_chat_id,
@@ -6155,7 +6017,6 @@ Current emojis: {}
                                 }
                             ),
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::FtNotificationsComponentTraderExistingHolderCycle(
                                         target_chat_id,
@@ -6171,7 +6032,6 @@ Current emojis: {}
                             if *show_social_name { "✅" } else { "❌" }
                         ),
                         context
-                            .bot()
                             .to_callback_data(&if *show_social_name {
                                 TgCommand::FtNotificationsComponentTraderShowSocialNameDisable(
                                     target_chat_id,
@@ -6190,7 +6050,6 @@ Current emojis: {}
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsComponents(
                             target_chat_id,
                             token_id,
@@ -6243,7 +6102,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
                                 target_chat_id,
                                 token_id,
@@ -6289,7 +6147,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
                                 target_chat_id,
                                 token_id,
@@ -6348,7 +6205,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
                                 target_chat_id,
                                 token_id,
@@ -6410,7 +6266,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
                                 target_chat_id,
                                 token_id,
@@ -6467,7 +6322,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
                                 target_chat_id,
                                 token_id,
@@ -6524,7 +6378,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
                                 target_chat_id,
                                 token_id,
@@ -6585,7 +6438,6 @@ Current emojis: {}
                         "➕ Enable"
                     },
                     context
-                        .bot()
                         .to_callback_data(&match whale_alert_component {
                             Some(_) => TgCommand::FtNotificationsComponentWhaleAlertDisable(
                                 target_chat_id,
@@ -6612,7 +6464,6 @@ Current emojis: {}
                             }
                         ),
                         context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::FtNotificationsComponentWhaleAlertEditThreshold(
                                     target_chat_id,
@@ -6626,7 +6477,6 @@ Current emojis: {}
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsComponents(
                             target_chat_id,
                             token_id,
@@ -6682,7 +6532,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentWhaleAlert(
                                 target_chat_id,
                                 token_id,
@@ -6730,7 +6579,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentWhaleAlert(
                                 target_chat_id,
                                 token_id,
@@ -6764,7 +6612,6 @@ Current emojis: {}
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::FtNotificationsComponentWhaleAlert(
                             target_chat_id,
                             token_id,
@@ -6809,7 +6656,6 @@ Current emojis: {}
                             "➕ Enable"
                         },
                         context
-                            .bot()
                             .to_callback_data(&match enabled {
                                 true => TgCommand::FtNotificationsComponentAmountDisable(
                                     target_chat_id,
@@ -6825,7 +6671,6 @@ Current emojis: {}
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponents(
                                 target_chat_id,
                                 token_id,
@@ -6878,7 +6723,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentAmount(
                                 target_chat_id,
                                 token_id,
@@ -6924,7 +6768,6 @@ Current emojis: {}
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::FtNotificationsComponentAmount(
                                 target_chat_id,
                                 token_id,
@@ -7054,16 +6897,19 @@ impl FtBuybotModule {
             let reply_markup = InlineKeyboardMarkup::new(vec![
                 vec![InlineKeyboardButton::callback(
                     "🛠 Configure",
-                    bot.to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                        target_chat_id,
-                        token,
-                    ))
+                    bot.to_callback_data(
+                        &TgCommand::FtNotificationsConfigureSubscription(target_chat_id, token),
+                        user_id,
+                    )
                     .await,
                 )],
                 vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
-                    bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id))
-                        .await,
+                    bot.to_callback_data(
+                        &TgCommand::FtNotificationsSettings(target_chat_id),
+                        user_id,
+                    )
+                    .await,
                 )],
             ]);
             bot.send_text_message(chat_id.into(), message, reply_markup)

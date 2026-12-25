@@ -801,8 +801,11 @@ impl XeonBotModule for TipBotModule {
                             "Invalid address format\\. Please enter a valid account ID".to_string();
                         let buttons = vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
-                            bot.to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
-                                .await,
+                            bot.to_callback_data(
+                                &TgCommand::TipBotChatSettings { target_chat_id },
+                                user_id,
+                            )
+                            .await,
                         )]];
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
                         bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -822,8 +825,11 @@ impl XeonBotModule for TipBotModule {
                     );
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
-                        bot.to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
-                            .await,
+                        bot.to_callback_data(
+                            &TgCommand::TipBotChatSettings { target_chat_id },
+                            user_id,
+                        )
+                        .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -838,16 +844,22 @@ impl XeonBotModule for TipBotModule {
                 let buttons = vec![
                     vec![InlineKeyboardButton::callback(
                         "✅ Confirm",
-                        bot.to_callback_data(&TgCommand::TipBotSetWalletConfirm {
-                            target_chat_id,
-                            wallet: wallet.clone(),
-                        })
+                        bot.to_callback_data(
+                            &TgCommand::TipBotSetWalletConfirm {
+                                target_chat_id,
+                                wallet: wallet.clone(),
+                            },
+                            user_id,
+                        )
                         .await,
                     )],
                     vec![InlineKeyboardButton::callback(
                         "❌ Cancel",
-                        bot.to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
-                            .await,
+                        bot.to_callback_data(
+                            &TgCommand::TipBotChatSettings { target_chat_id },
+                            user_id,
+                        )
+                        .await,
                     )],
                 ];
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -870,10 +882,13 @@ impl XeonBotModule for TipBotModule {
                                 user_id,
                                 chat_id,
                                 None,
-                                &bot.to_callback_data(&TgCommand::TipBotAddTokenConfirm {
-                                    target_chat_id,
-                                    contract: "near".parse().unwrap(),
-                                })
+                                &bot.to_callback_data(
+                                    &TgCommand::TipBotAddTokenConfirm {
+                                        target_chat_id,
+                                        contract: "near".parse().unwrap(),
+                                    },
+                                    user_id,
+                                )
                                 .await,
                             ),
                             &mut None,
@@ -888,8 +903,11 @@ impl XeonBotModule for TipBotModule {
                         "No tokens found\\. Try entering the token name, ticker, or contract address again".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::TipBotManageTokens { target_chat_id })
-                            .await,
+                        bot.to_callback_data(
+                            &TgCommand::TipBotManageTokens { target_chat_id },
+                            user_id,
+                        )
+                        .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -915,17 +933,23 @@ impl XeonBotModule for TipBotModule {
                                 token.account_id.to_string()
                             }
                         ),
-                        bot.to_callback_data(&TgCommand::TipBotAddTokenConfirm {
-                            target_chat_id,
-                            contract: token.account_id,
-                        })
+                        bot.to_callback_data(
+                            &TgCommand::TipBotAddTokenConfirm {
+                                target_chat_id,
+                                contract: token.account_id,
+                            },
+                            user_id,
+                        )
                         .await,
                     )]);
                 }
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
-                    bot.to_callback_data(&TgCommand::TipBotManageTokens { target_chat_id })
-                        .await,
+                    bot.to_callback_data(
+                        &TgCommand::TipBotManageTokens { target_chat_id },
+                        user_id,
+                    )
+                    .await,
                 )]);
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 let message =
@@ -1001,7 +1025,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     })
                     .to_string(),
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::TipBotSetWallet { target_chat_id })
                         .await,
                 )]);
@@ -1010,14 +1033,12 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     buttons.push(vec![InlineKeyboardButton::callback(
                         format!("🔗 Tokens ({})", chat_config.tokens.len()),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::TipBotManageTokens { target_chat_id })
                             .await,
                     )]);
                     buttons.push(vec![InlineKeyboardButton::callback(
                         "👝 Export Wallet",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::TipBotExportWallet { target_chat_id })
                             .await,
                     )]);
@@ -1026,7 +1047,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::ChatSettings(NotificationDestination::Chat(
                             target_chat_id,
                         )))
@@ -1058,7 +1078,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
                             .await,
                     )]];
@@ -1072,7 +1091,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
                             .await,
                     )]];
@@ -1108,7 +1126,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
                             .await,
                     )]];
@@ -1158,7 +1175,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                             let buttons = vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Back",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::TipBotChatSettings {
                                         target_chat_id,
                                     })
@@ -1171,7 +1187,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                             let buttons = vec![vec![InlineKeyboardButton::callback(
                                 "🔄 Try again",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::TipBotSetWallet {
                                         target_chat_id,
                                     })
@@ -1188,7 +1203,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                         let buttons = vec![vec![InlineKeyboardButton::callback(
                             "🔄 Try again",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::TipBotSetWallet { target_chat_id })
                                 .await,
                         )]];
@@ -1281,7 +1295,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "➕ Add Token",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::TipBotAddToken { target_chat_id })
                         .await,
                 )]);
@@ -1290,7 +1303,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     buttons.push(vec![InlineKeyboardButton::callback(
                         format!("🗑️ {}", ticker.to_uppercase()),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::TipBotRemoveToken {
                                 target_chat_id,
                                 ticker: ticker.clone(),
@@ -1302,7 +1314,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
                         .await,
                 )]);
@@ -1324,7 +1335,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::TipBotManageTokens { target_chat_id })
                         .await,
                 )]];
@@ -1377,7 +1387,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                         let buttons = vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::TipBotManageTokens { target_chat_id })
                                 .await,
                         )]];
@@ -1388,7 +1397,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                         let buttons = vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::TipBotManageTokens { target_chat_id })
                                 .await,
                         )]];
@@ -1428,7 +1436,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::TipBotManageTokens { target_chat_id })
                             .await,
                     ),
@@ -1449,7 +1456,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
                             .await,
                     )]];
@@ -1520,7 +1526,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                                 vec![InlineKeyboardButton::callback(
                                     "⬅️ Back",
                                     context
-                                        .bot()
                                         .to_callback_data(&TgCommand::TipBotChatSettings {
                                             target_chat_id,
                                         })
@@ -1533,7 +1538,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                                 let buttons = vec![vec![InlineKeyboardButton::callback(
                                     "⬅️ Back",
                                     context
-                                        .bot()
                                         .to_callback_data(&TgCommand::TipBotChatSettings {
                                             target_chat_id,
                                         })
@@ -1547,7 +1551,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                             let buttons = vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Back",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::TipBotChatSettings {
                                         target_chat_id,
                                     })
@@ -1561,7 +1564,6 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                         let buttons = vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
                                 .await,
                         )]];

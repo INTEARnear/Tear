@@ -1869,37 +1869,46 @@ Or skip this step\\.",
                         let preset_label = format_preset(preset);
                         buttons.push(vec![InlineKeyboardButton::callback(
                             format!("Preset: {preset_label}"),
-                            bot.to_callback_data(&TgCommand::RaidConfigReview {
-                                tweet_url: tweet_url.clone(),
-                                target_likes: preset.target_likes,
-                                target_reposts: preset.target_reposts,
-                                target_comments: preset.target_comments,
-                                repost_interval: preset.repost_interval,
-                                pinned: preset.pinned,
-                                deadline: preset.deadline,
-                                points_per_repost: preset.points_per_repost,
-                                points_per_comment: preset.points_per_comment,
-                            })
+                            bot.to_callback_data(
+                                &TgCommand::RaidConfigReview {
+                                    tweet_url: tweet_url.clone(),
+                                    target_likes: preset.target_likes,
+                                    target_reposts: preset.target_reposts,
+                                    target_comments: preset.target_comments,
+                                    repost_interval: preset.repost_interval,
+                                    pinned: preset.pinned,
+                                    deadline: preset.deadline,
+                                    points_per_repost: preset.points_per_repost,
+                                    points_per_comment: preset.points_per_comment,
+                                },
+                                (user_id, chat_id),
+                            )
                             .await,
                         )]);
                     }
 
                     buttons.push(vec![InlineKeyboardButton::callback(
                         "Skip",
-                        bot.to_callback_data(&TgCommand::RaidConfigFrequency {
-                            tweet_url: tweet_url.clone(),
-                            target_likes: None,
-                            target_reposts: None,
-                            target_comments: None,
-                        })
+                        bot.to_callback_data(
+                            &TgCommand::RaidConfigFrequency {
+                                tweet_url: tweet_url.clone(),
+                                target_likes: None,
+                                target_reposts: None,
+                                target_comments: None,
+                            },
+                            (user_id, chat_id),
+                        )
                         .await,
                     )]);
 
                     buttons.push(vec![InlineKeyboardButton::callback(
                         "🗑 Cancel",
-                        bot.to_callback_data(&TgCommand::GenericDeleteCurrentMessage {
-                            allowed_user: Some(user_id),
-                        })
+                        bot.to_callback_data(
+                            &TgCommand::GenericDeleteCurrentMessage {
+                                allowed_user: Some(user_id),
+                            },
+                            (user_id, chat_id),
+                        )
                         .await,
                     )]);
 
@@ -1978,12 +1987,15 @@ Or skip this step\\.",
                         user_id,
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::RaidConfigFrequency {
-                            tweet_url,
-                            target_likes: Some(likes),
-                            target_reposts: Some(reposts),
-                            target_comments: Some(comments),
-                        })
+                        &bot.to_callback_data(
+                            &TgCommand::RaidConfigFrequency {
+                                tweet_url,
+                                target_likes: Some(likes),
+                                target_reposts: Some(reposts),
+                                target_comments: Some(comments),
+                            },
+                            (user_id, chat_id),
+                        )
                         .await,
                     ),
                     &mut None,
@@ -2043,15 +2055,18 @@ Or skip this step\\.",
                         user_id,
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::RaidConfigDeadline {
-                            tweet_url,
-                            target_likes,
-                            target_reposts,
-                            target_comments,
-                            repost_interval,
-                            points_per_repost: Some(repost_points),
-                            points_per_comment: Some(comment_points),
-                        })
+                        &bot.to_callback_data(
+                            &TgCommand::RaidConfigDeadline {
+                                tweet_url,
+                                target_likes,
+                                target_reposts,
+                                target_comments,
+                                repost_interval,
+                                points_per_repost: Some(repost_points),
+                                points_per_comment: Some(comment_points),
+                            },
+                            (user_id, chat_id),
+                        )
                         .await,
                     ),
                     &mut None,
@@ -2128,14 +2143,12 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                             "❌ Disabled"
                         },
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotToggleEnabled { target_chat_id })
                             .await,
                     )],
                     vec![InlineKeyboardButton::callback(
                         "📋 Manage Presets",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotManagePresets { target_chat_id })
                             .await,
                     )],
@@ -2145,7 +2158,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                             format_reset_interval(chat_config.leaderboard_reset_interval)
                         ),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotLeaderboardResetSettings {
                                 target_chat_id,
                             })
@@ -2157,7 +2169,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     buttons.push(vec![InlineKeyboardButton::callback(
                         "📥 Download Leaderboard",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotDownloadLeaderboard {
                                 target_chat_id,
                             })
@@ -2168,7 +2179,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::ChatSettings(NotificationDestination::Chat(
                             target_chat_id,
                         )))
@@ -2211,7 +2221,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotChatSettings { target_chat_id })
                             .await,
                     ),
@@ -2275,7 +2284,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     buttons.push(vec![InlineKeyboardButton::callback(
                         format!("🗑️ {}", preset_label),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotDeletePreset {
                                 target_chat_id,
                                 target_likes: preset.target_likes,
@@ -2294,7 +2302,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::RaidBotChatSettings { target_chat_id })
                         .await,
                 )]);
@@ -2346,7 +2353,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     vec![InlineKeyboardButton::callback(
                         "❌ Off",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotSetLeaderboardReset {
                                 target_chat_id,
                                 reset_interval: None,
@@ -2356,7 +2362,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     vec![InlineKeyboardButton::callback(
                         "📅 Daily",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotSetLeaderboardReset {
                                 target_chat_id,
                                 reset_interval: Some(Duration::from_secs(86400)),
@@ -2366,7 +2371,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     vec![InlineKeyboardButton::callback(
                         "📅 Weekly",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotSetLeaderboardReset {
                                 target_chat_id,
                                 reset_interval: Some(Duration::from_secs(604800)),
@@ -2376,7 +2380,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     vec![InlineKeyboardButton::callback(
                         "📅 Monthly",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotSetLeaderboardReset {
                                 target_chat_id,
                                 reset_interval: Some(Duration::from_secs(2592000)),
@@ -2386,7 +2389,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotChatSettings { target_chat_id })
                             .await,
                     )],
@@ -2397,7 +2399,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                         vec![vec![InlineKeyboardButton::callback(
                             "🪲 Every 5 Minutes",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidBotSetLeaderboardReset {
                                     target_chat_id,
                                     reset_interval: Some(Duration::from_secs(300)),
@@ -2494,7 +2495,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotChatSettings { target_chat_id })
                             .await,
                     )]];
@@ -2509,7 +2509,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                             context.chat_id(),
                             context.message_id(),
                             &context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidBotChatSettings {
                                     target_chat_id,
                                 })
@@ -2565,7 +2564,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotChatSettings { target_chat_id })
                             .await,
                     )]];
@@ -2644,7 +2642,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::RaidBotChatSettings { target_chat_id })
                         .await,
                 )]];
@@ -2717,7 +2714,6 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidBotManagePresets { target_chat_id })
                             .await,
                     ),
@@ -2759,7 +2755,6 @@ How often should the raid message be reposted?"
                         InlineKeyboardButton::callback(
                             "15m",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigSetRepostFrequency {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -2772,7 +2767,6 @@ How often should the raid message be reposted?"
                         InlineKeyboardButton::callback(
                             "30m",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigSetRepostFrequency {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -2785,7 +2779,6 @@ How often should the raid message be reposted?"
                         InlineKeyboardButton::callback(
                             "1h",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigSetRepostFrequency {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -2800,7 +2793,6 @@ How often should the raid message be reposted?"
                         InlineKeyboardButton::callback(
                             "3h",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigSetRepostFrequency {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -2813,7 +2805,6 @@ How often should the raid message be reposted?"
                         InlineKeyboardButton::callback(
                             "No repost",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigSetRepostFrequency {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -2827,7 +2818,6 @@ How often should the raid message be reposted?"
                     vec![InlineKeyboardButton::callback(
                         "🗑 Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::GenericDeleteCurrentMessage {
                                 allowed_user: Some(context.user_id()),
                             })
@@ -2840,7 +2830,6 @@ How often should the raid message be reposted?"
                             InlineKeyboardButton::callback(
                                 "🪲 1m",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::RaidConfigSetRepostFrequency {
                                         tweet_url: tweet_url.clone(),
                                         target_likes,
@@ -2853,7 +2842,6 @@ How often should the raid message be reposted?"
                             InlineKeyboardButton::callback(
                                 "🪲 5m",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::RaidConfigSetRepostFrequency {
                                         tweet_url: tweet_url.clone(),
                                         target_likes,
@@ -2913,7 +2901,6 @@ Or skip this step\\."
                     vec![InlineKeyboardButton::callback(
                         "Skip",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidConfigDeadline {
                                 tweet_url: tweet_url.clone(),
                                 target_likes,
@@ -2928,7 +2915,6 @@ Or skip this step\\."
                     vec![InlineKeyboardButton::callback(
                         "🗑 Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::GenericDeleteCurrentMessage {
                                 allowed_user: Some(context.user_id()),
                             })
@@ -2992,7 +2978,6 @@ When should this raid end?"
                         InlineKeyboardButton::callback(
                             "30m",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigReview {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -3009,7 +2994,6 @@ When should this raid end?"
                         InlineKeyboardButton::callback(
                             "1h",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigReview {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -3028,7 +3012,6 @@ When should this raid end?"
                         InlineKeyboardButton::callback(
                             "3h",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigReview {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -3045,7 +3028,6 @@ When should this raid end?"
                         InlineKeyboardButton::callback(
                             "6h",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigReview {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -3063,7 +3045,6 @@ When should this raid end?"
                     vec![InlineKeyboardButton::callback(
                         "No deadline",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidConfigReview {
                                 tweet_url: tweet_url.clone(),
                                 target_likes,
@@ -3080,7 +3061,6 @@ When should this raid end?"
                     vec![InlineKeyboardButton::callback(
                         "🗑 Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::GenericDeleteCurrentMessage {
                                 allowed_user: Some(context.user_id()),
                             })
@@ -3093,7 +3073,6 @@ When should this raid end?"
                             InlineKeyboardButton::callback(
                                 "🪲 1m",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::RaidConfigReview {
                                         tweet_url: tweet_url.clone(),
                                         target_likes,
@@ -3110,7 +3089,6 @@ When should this raid end?"
                             InlineKeyboardButton::callback(
                                 "🪲 5m",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::RaidConfigReview {
                                         tweet_url: tweet_url.clone(),
                                         target_likes,
@@ -3248,7 +3226,6 @@ When should this raid end?"
                         InlineKeyboardButton::callback(
                             if pinned { "📌 Unpin" } else { "📌 Pin" },
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigReview {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -3265,7 +3242,6 @@ When should this raid end?"
                         InlineKeyboardButton::callback(
                             "💾 Save Preset",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::RaidConfigSavePreset {
                                     tweet_url: tweet_url.clone(),
                                     target_likes,
@@ -3283,7 +3259,6 @@ When should this raid end?"
                     vec![InlineKeyboardButton::callback(
                         "✅ Confirm",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::RaidConfigConfirm {
                                 tweet_url: tweet_url.clone(),
                                 target_likes,
@@ -3300,7 +3275,6 @@ When should this raid end?"
                     vec![InlineKeyboardButton::callback(
                         "🗑 Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::GenericDeleteCurrentMessage {
                                 allowed_user: Some(context.user_id()),
                             })
@@ -3361,7 +3335,6 @@ When should this raid end?"
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Back to Review",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::RaidConfigReview {
                             tweet_url,
                             target_likes,

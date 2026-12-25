@@ -1556,38 +1556,43 @@ impl AiModeratorModule {
                         let buttons = vec![
                             vec![InlineKeyboardButton::callback(
                                 "➕ Add Exception",
-                                bot.to_callback_data(&TgCommand::AiModeratorAddException(
-                                    chat_id,
-                                    message_text.clone(),
-                                    message_image,
-                                    reasoning.clone(),
-                                ))
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorAddException(
+                                        chat_id,
+                                        message_text.clone(),
+                                        message_image,
+                                        reasoning.clone(),
+                                    ),
+                                    moderator_chat,
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "👍 Unban User",
-                                bot.to_callback_data(&TgCommand::AiModeratorUnban(
-                                    chat_id, sender_id,
-                                ))
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorUnban(chat_id, sender_id),
+                                    moderator_chat,
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "↩️ Undelete Message",
-                                bot.to_callback_data(&TgCommand::AiModeratorUndeleteMessage(
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorUndeleteMessage(
+                                        moderator_chat,
+                                        chat_id,
+                                        sender_id,
+                                        message_text,
+                                        attachment.clone(),
+                                    ),
                                     moderator_chat,
-                                    chat_id,
-                                    sender_id,
-                                    message_text,
-                                    attachment.clone(),
-                                ))
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "💭 See Reason",
-                                bot.to_callback_data(&TgCommand::AiModeratorSeeReason(
-                                    reasoning,
-                                ))
-                                .await,
+                                bot.to_callback_data(&TgCommand::AiModeratorSeeReason(reasoning), moderator_chat)
+                                    .await,
                             )],
                         ];
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -1638,43 +1643,51 @@ impl AiModeratorModule {
                         let buttons = vec![
                             vec![InlineKeyboardButton::callback(
                                 "➕ Add Exception",
-                                bot.to_callback_data(&TgCommand::AiModeratorAddException(
-                                    chat_id,
-                                    message_text.clone(),
-                                    message_image,
-                                    reasoning.clone(),
-                                ))
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorAddException(
+                                        chat_id,
+                                        message_text.clone(),
+                                        message_image,
+                                        reasoning.clone(),
+                                    ),
+                                    moderator_chat,
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "🔨 Ban User",
-                                bot.to_callback_data(&TgCommand::AiModeratorBan(chat_id, sender_id))
-                                    .await,
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorBan(chat_id, sender_id),
+                                    moderator_chat,
+                                )
+                                .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "👍 Unmute User",
-                                bot.to_callback_data(&TgCommand::AiModeratorUnmute(
-                                    chat_id, sender_id,
-                                ))
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorUnmute(chat_id, sender_id),
+                                    moderator_chat,
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "↩️ Undelete Message",
-                                bot.to_callback_data(&TgCommand::AiModeratorUndeleteMessage(
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorUndeleteMessage(
+                                        moderator_chat,
+                                        chat_id,
+                                        sender_id,
+                                        message_text,
+                                        attachment.clone(),
+                                    ),
                                     moderator_chat,
-                                    chat_id,
-                                    sender_id,
-                                    message_text,
-                                    attachment.clone(),
-                                ))
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "💭 See Reason",
-                                bot.to_callback_data(&TgCommand::AiModeratorSeeReason(
-                                    reasoning,
-                                ))
-                                .await,
+                                bot.to_callback_data(&TgCommand::AiModeratorSeeReason(reasoning), moderator_chat)
+                                    .await,
                             )],
                         ];
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -1722,43 +1735,51 @@ impl AiModeratorModule {
                         let buttons = vec![
                             vec![InlineKeyboardButton::callback(
                                 "➕ Add Exception",
-                                bot.to_callback_data(&TgCommand::AiModeratorAddException(
-                                    chat_id,
-                                    message_text.clone(),
-                                    message_image,
-                                    reasoning.clone(),
-                                ))
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorAddException(
+                                        chat_id,
+                                        message_text.clone(),
+                                        message_image,
+                                        reasoning.clone(),
+                                    ),
+                                    moderator_chat,
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "🔨 Ban User",
-                                bot.to_callback_data(&TgCommand::AiModeratorBan(chat_id, sender_id))
-                                    .await,
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorBan(chat_id, sender_id),
+                                    moderator_chat,
+                                )
+                                .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "👍 Unmute User",
-                                bot.to_callback_data(&TgCommand::AiModeratorUnmute(
-                                    chat_id, sender_id,
-                                ))
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorUnmute(chat_id, sender_id),
+                                    moderator_chat,
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "↩️ Undelete Message",
-                                bot.to_callback_data(&TgCommand::AiModeratorUndeleteMessage(
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorUndeleteMessage(
+                                        moderator_chat,
+                                        chat_id,
+                                        sender_id,
+                                        message_text,
+                                        attachment.clone(),
+                                    ),
                                     moderator_chat,
-                                    chat_id,
-                                    sender_id,
-                                    message_text,
-                                    attachment.clone(),
-                                ))
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "💭 See Reason",
-                                bot.to_callback_data(&TgCommand::AiModeratorSeeReason(
-                                    reasoning,
-                                ))
-                                .await,
+                                bot.to_callback_data(&TgCommand::AiModeratorSeeReason(reasoning), moderator_chat)
+                                    .await,
                             )],
                         ];
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -1791,36 +1812,43 @@ impl AiModeratorModule {
                             let buttons = vec![
                                 vec![InlineKeyboardButton::callback(
                                     "➕ Add Exception",
-                                    bot.to_callback_data(&TgCommand::AiModeratorAddException(
-                                        chat_id,
-                                        message_text.clone(),
-                                        message_image,
-                                        reasoning.clone(),
-                                    ))
+                                    bot.to_callback_data(
+                                        &TgCommand::AiModeratorAddException(
+                                            chat_id,
+                                            message_text.clone(),
+                                            message_image,
+                                            reasoning.clone(),
+                                        ),
+                                        moderator_chat,
+                                    )
                                     .await,
                                 )],
                                 vec![InlineKeyboardButton::callback(
                                     "🔨 Ban User",
-                                    bot.to_callback_data(&TgCommand::AiModeratorBan(chat_id, sender_id))
-                                        .await,
+                                    bot.to_callback_data(
+                                        &TgCommand::AiModeratorBan(chat_id, sender_id),
+                                        moderator_chat,
+                                    )
+                                    .await,
                                 )],
                                 vec![InlineKeyboardButton::callback(
                                     "↩️ Undelete Message",
-                                    bot.to_callback_data(&TgCommand::AiModeratorUndeleteMessage(
+                                    bot.to_callback_data(
+                                        &TgCommand::AiModeratorUndeleteMessage(
+                                            moderator_chat,
+                                            chat_id,
+                                            sender_id,
+                                            message_text,
+                                            attachment.clone(),
+                                        ),
                                         moderator_chat,
-                                        chat_id,
-                                        sender_id,
-                                        message_text,
-                                        attachment.clone(),
-                                    ))
+                                    )
                                     .await,
                                 )],
                                 vec![InlineKeyboardButton::callback(
                                     "💭 See Reason",
-                                    bot.to_callback_data(&TgCommand::AiModeratorSeeReason(
-                                        reasoning,
-                                    ))
-                                    .await,
+                                    bot.to_callback_data(&TgCommand::AiModeratorSeeReason(reasoning), moderator_chat)
+                                        .await,
                                 )],
                             ];
                             let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -1835,32 +1863,37 @@ impl AiModeratorModule {
                         let buttons = vec![
                             vec![InlineKeyboardButton::callback(
                                 "➕ Add Exception",
-                                bot.to_callback_data(&TgCommand::AiModeratorAddException(
-                                    chat_id,
-                                    message_text,
-                                    message_image,
-                                    reasoning.clone(),
-                                ))
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorAddException(
+                                        chat_id,
+                                        message_text,
+                                        message_image,
+                                        reasoning.clone(),
+                                    ),
+                                    moderator_chat,
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "🗑 Delete Message",
-                                bot.to_callback_data(&TgCommand::AiModeratorDelete(
-                                    chat_id, message.id,
-                                ))
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorDelete(chat_id, message.id),
+                                    moderator_chat,
+                                )
                                 .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "🔨 Ban User",
-                                bot.to_callback_data(&TgCommand::AiModeratorBan(chat_id, sender_id))
-                                    .await,
+                                bot.to_callback_data(
+                                    &TgCommand::AiModeratorBan(chat_id, sender_id),
+                                    moderator_chat,
+                                )
+                                .await,
                             )],
                             vec![InlineKeyboardButton::callback(
                                 "💭 See Reason",
-                                bot.to_callback_data(&TgCommand::AiModeratorSeeReason(
-                                    reasoning,
-                                ))
-                                .await,
+                                bot.to_callback_data(&TgCommand::AiModeratorSeeReason(reasoning), moderator_chat)
+                                    .await,
                             )],
                         ];
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -1875,26 +1908,20 @@ impl AiModeratorModule {
                             let mut buttons = vec![
                                 vec![InlineKeyboardButton::callback(
                                     "⌨️ Enter New Prompt",
-                                    bot.to_callback_data(&TgCommand::AiModeratorSetPrompt(
-                                        chat_id,
-                                    ))
-                                    .await,
+                                    bot.to_callback_data(&TgCommand::AiModeratorSetPrompt(chat_id), moderator_chat)
+                                        .await,
                                 )],
                                 vec![InlineKeyboardButton::callback(
                                     "✨ Edit Prompt",
-                                    bot.to_callback_data(&TgCommand::AiModeratorEditPrompt(
-                                        chat_id,
-                                    ))
-                                    .await,
+                                    bot.to_callback_data(&TgCommand::AiModeratorEditPrompt(chat_id), moderator_chat)
+                                        .await,
                                 )],
                             ];
                             buttons.push(
                                 vec![InlineKeyboardButton::callback(
                                     "💭 See Reason",
-                                    bot.to_callback_data(&TgCommand::AiModeratorSeeReason(
-                                        reasoning,
-                                    ))
-                                    .await,
+                                    bot.to_callback_data(&TgCommand::AiModeratorSeeReason(reasoning), moderator_chat)
+                                        .await,
                                 )],
                             );
                             let reply_markup = InlineKeyboardMarkup::new(buttons);

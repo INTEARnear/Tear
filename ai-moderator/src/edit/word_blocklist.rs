@@ -44,8 +44,7 @@ pub async fn handle_button(
 
     let mut buttons = vec![vec![InlineKeyboardButton::callback(
         "➕ Add Word",
-        ctx.bot()
-            .to_callback_data(&TgCommand::AiModeratorAddWordToBlocklist(target_chat_id))
+        ctx.to_callback_data(&TgCommand::AiModeratorAddWordToBlocklist(target_chat_id))
             .await,
     )]];
 
@@ -61,12 +60,11 @@ pub async fn handle_button(
         for word in &chat_config.word_blocklist[start_idx..end_idx] {
             buttons.push(vec![InlineKeyboardButton::callback(
                 format!("🗑 {}", word),
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorRemoveWordFromBlocklist(
-                        target_chat_id,
-                        word.clone(),
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorRemoveWordFromBlocklist(
+                    target_chat_id,
+                    word.clone(),
+                ))
+                .await,
             )]);
         }
 
@@ -76,34 +74,31 @@ pub async fn handle_button(
             if current_page > 0 {
                 pagination_row.push(InlineKeyboardButton::callback(
                     "⬅️ Previous",
-                    ctx.bot()
-                        .to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(
-                            target_chat_id,
-                            current_page.saturating_sub(1),
-                        ))
-                        .await,
+                    ctx.to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(
+                        target_chat_id,
+                        current_page.saturating_sub(1),
+                    ))
+                    .await,
                 ));
             }
 
             pagination_row.push(InlineKeyboardButton::callback(
                 format!("Page {}/{}", current_page + 1, total_pages),
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(
-                        target_chat_id,
-                        current_page,
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(
+                    target_chat_id,
+                    current_page,
+                ))
+                .await,
             ));
 
             if current_page < total_pages - 1 {
                 pagination_row.push(InlineKeyboardButton::callback(
                     "Next ➡️",
-                    ctx.bot()
-                        .to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(
-                            target_chat_id,
-                            current_page.saturating_add(1),
-                        ))
-                        .await,
+                    ctx.to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(
+                        target_chat_id,
+                        current_page.saturating_add(1),
+                    ))
+                    .await,
                 ));
             }
 
@@ -113,8 +108,7 @@ pub async fn handle_button(
 
     buttons.push(vec![InlineKeyboardButton::callback(
         "⬅️ Back",
-        ctx.bot()
-            .to_callback_data(&TgCommand::AiModeratorSettings(target_chat_id))
+        ctx.to_callback_data(&TgCommand::AiModeratorSettings(target_chat_id))
             .await,
     )]);
 
@@ -133,8 +127,7 @@ pub async fn handle_add_word_button(
     let message = "Enter the word or phrase to add to the blocklist\\. It will be matched case\\-insensitively and as a whole word\\. For example, if you add \"spam\", it will match \"spam\" but not \"spammer\"";
     let buttons = vec![vec![InlineKeyboardButton::callback(
         "⬅️ Cancel",
-        ctx.bot()
-            .to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(target_chat_id, 0))
+        ctx.to_callback_data(&TgCommand::AiModeratorEditWordBlocklist(target_chat_id, 0))
             .await,
     )]];
     let reply_markup = InlineKeyboardMarkup::new(buttons);

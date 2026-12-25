@@ -414,12 +414,15 @@ async fn handle_report_command(
     let buttons = vec![
         vec![InlineKeyboardButton::callback(
             "🗑 Delete",
-            bot.to_callback_data(&TgCommand::AiModeratorReportDelete(chat_id, message_id))
-                .await,
+            bot.to_callback_data(
+                &TgCommand::AiModeratorReportDelete(chat_id, message_id),
+                chat_id,
+            )
+            .await,
         )],
         vec![InlineKeyboardButton::callback(
             "🚫 Ban",
-            bot.to_callback_data(&TgCommand::AiModeratorReportBan(chat_id, user_id))
+            bot.to_callback_data(&TgCommand::AiModeratorReportBan(chat_id, user_id), chat_id)
                 .await,
         )],
     ];

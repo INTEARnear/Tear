@@ -23,8 +23,7 @@ pub async fn handle_button(
     let message = "Enter the message that will be sent in the chat when a message is deleted\\. For example, you can link to rules, or say that AI deleted this message and mods will review it shortly\\. Make sure that 'Sends deletion messages' is enabled\\. You can use \\{user\\} to mention the user whose message was deleted";
     let buttons = vec![vec![InlineKeyboardButton::callback(
         "⬅️ Cancel",
-        ctx.bot()
-            .to_callback_data(&TgCommand::AiModerator(target_chat_id))
+        ctx.to_callback_data(&TgCommand::AiModerator(target_chat_id))
             .await,
     )]];
     let reply_markup = InlineKeyboardMarkup::new(buttons);

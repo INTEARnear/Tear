@@ -83,7 +83,6 @@ impl XeonBotModule for ContractLogsModule {
                     vec![InlineKeyboardButton::callback(
                         "📝 Plain text logs",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsText(
                                 target_chat_id,
                             ))
@@ -92,7 +91,6 @@ impl XeonBotModule for ContractLogsModule {
                     vec![InlineKeyboardButton::callback(
                         "🔍 NEP-297 events",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsNep297(
                                 target_chat_id,
                             ))
@@ -101,7 +99,6 @@ impl XeonBotModule for ContractLogsModule {
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::ChatSettings(target_chat_id))
                             .await,
                     )],

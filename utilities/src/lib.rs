@@ -83,9 +83,10 @@ impl XeonBotModule for UtilitiesModule {
                                 user_id,
                                 chat_id,
                                 None,
-                                &bot.to_callback_data(&TgCommand::UtilitiesFtInfoSelected(
-                                    account_id.clone(),
-                                ))
+                                &bot.to_callback_data(
+                                    &TgCommand::UtilitiesFtInfoSelected(account_id.clone()),
+                                    user_id,
+                                )
                                 .await,
                             ),
                             &mut None,
@@ -98,9 +99,10 @@ impl XeonBotModule for UtilitiesModule {
                                 user_id,
                                 chat_id,
                                 None,
-                                &bot.to_callback_data(&TgCommand::UtilitiesAccountInfoAccount(
-                                    account_id.clone(),
-                                ))
+                                &bot.to_callback_data(
+                                    &TgCommand::UtilitiesAccountInfoAccount(account_id.clone()),
+                                    user_id,
+                                )
                                 .await,
                             ),
                             &mut None,
@@ -119,8 +121,11 @@ impl XeonBotModule for UtilitiesModule {
                             user_id,
                             chat_id,
                             None,
-                            &bot.to_callback_data(&TgCommand::UtilitiesFtInfoSelected(token_id))
-                                .await,
+                            &bot.to_callback_data(
+                                &TgCommand::UtilitiesFtInfoSelected(token_id),
+                                user_id,
+                            )
+                            .await,
                         ),
                         &mut None,
                     )
@@ -133,7 +138,8 @@ impl XeonBotModule for UtilitiesModule {
                         "No tokens found\\. Try entering the token contract address".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::OpenMainMenu).await,
+                        bot.to_callback_data(&TgCommand::OpenMainMenu, user_id)
+                            .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -159,13 +165,17 @@ impl XeonBotModule for UtilitiesModule {
                                 token.account_id.to_string()
                             }
                         ),
-                        bot.to_callback_data(&TgCommand::UtilitiesFtInfoSelected(token.account_id))
-                            .await,
+                        bot.to_callback_data(
+                            &TgCommand::UtilitiesFtInfoSelected(token.account_id),
+                            user_id,
+                        )
+                        .await,
                     )]);
                 }
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
-                    bot.to_callback_data(&TgCommand::OpenMainMenu).await,
+                    bot.to_callback_data(&TgCommand::OpenMainMenu, user_id)
+                        .await,
                 )]);
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 let message = "Choose the token you want, or enter the token again".to_string();
@@ -181,9 +191,10 @@ impl XeonBotModule for UtilitiesModule {
                             user_id,
                             chat_id,
                             None,
-                            &bot.to_callback_data(&TgCommand::UtilitiesAccountInfoAccount(
-                                account_id,
-                            ))
+                            &bot.to_callback_data(
+                                &TgCommand::UtilitiesAccountInfoAccount(account_id),
+                                user_id,
+                            )
                             .await,
                         ),
                         &mut None,
@@ -194,7 +205,8 @@ impl XeonBotModule for UtilitiesModule {
                     let buttons =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::OpenMainMenu).await,
+                            bot.to_callback_data(&TgCommand::OpenMainMenu, user_id)
+                                .await,
                         )]]);
                     bot.send_text_message(chat_id.into(), message, buttons)
                         .await?;
@@ -223,10 +235,7 @@ impl XeonBotModule for UtilitiesModule {
                 let buttons =
                     InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        context
-                            .bot()
-                            .to_callback_data(&TgCommand::OpenMainMenu)
-                            .await,
+                        context.to_callback_data(&TgCommand::OpenMainMenu).await,
                     )]]);
                 context
                     .bot()
@@ -246,10 +255,7 @@ impl XeonBotModule for UtilitiesModule {
                     let buttons =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
-                            context
-                                .bot()
-                                .to_callback_data(&TgCommand::OpenMainMenu)
-                                .await,
+                            context.to_callback_data(&TgCommand::OpenMainMenu).await,
                         )]]);
                     context.edit_or_send(message, buttons).await?;
                     return Ok(());
@@ -367,14 +373,12 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                     InlineKeyboardButton::callback(
                         "🔄 Refresh",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::UtilitiesFtInfoSelected(token_id.clone()))
                             .await,
                     ),
                     InlineKeyboardButton::callback(
                         "⤵️ Show top 100",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::UtilitiesFt100Holders(token_id.clone()))
                             .await,
                     ),
@@ -385,7 +389,6 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                         InlineKeyboardButton::callback(
                             "📈 Buy",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::TradingBotBuyToken {
                                     token_id: token_id.clone(),
                                     selected_account_id: None,
@@ -395,7 +398,6 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                         InlineKeyboardButton::callback(
                             "📉 Sell",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::TradingBotPosition {
                                     token_id: token_id.clone(),
                                     selected_account_id: None,
@@ -408,7 +410,6 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                     InlineKeyboardButton::callback(
                         "💷 Price",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsDMPriceCommandToken(
                                 token_id.clone(),
                             ))
@@ -417,7 +418,6 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                     InlineKeyboardButton::callback(
                         "📈 Chart",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::PriceCommandsDMChartCommandToken(
                                 token_id.clone(),
                             ))
@@ -426,10 +426,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                 ]);
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
-                    context
-                        .bot()
-                        .to_callback_data(&TgCommand::OpenMainMenu)
-                        .await,
+                    context.to_callback_data(&TgCommand::OpenMainMenu).await,
                 )]);
                 let buttons = InlineKeyboardMarkup::new(buttons);
                 context.edit_or_send(message, buttons).await?;
@@ -442,10 +439,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                     let buttons =
                         InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Back",
-                            context
-                                .bot()
-                                .to_callback_data(&TgCommand::OpenMainMenu)
-                                .await,
+                            context.to_callback_data(&TgCommand::OpenMainMenu).await,
                         )]]);
                     context.edit_or_send(message, buttons).await?;
                     return Ok(());
@@ -472,7 +466,6 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                         InlineKeyboardButton::callback(
                             "🔄 Refresh",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::UtilitiesFt100Holders(
                                     token_id.clone(),
                                 ))
@@ -481,17 +474,13 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                         InlineKeyboardButton::callback(
                             "⤴️ Show top 10",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::UtilitiesFtInfoSelected(token_id))
                                 .await,
                         ),
                     ],
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
-                        context
-                            .bot()
-                            .to_callback_data(&TgCommand::OpenMainMenu)
-                            .await,
+                        context.to_callback_data(&TgCommand::OpenMainMenu).await,
                     )],
                 ]);
                 context
@@ -511,10 +500,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                 let buttons =
                     InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        context
-                            .bot()
-                            .to_callback_data(&TgCommand::OpenMainMenu)
-                            .await,
+                        context.to_callback_data(&TgCommand::OpenMainMenu).await,
                     )]]);
                 context
                     .bot()
@@ -643,16 +629,12 @@ Tokens and staking data provided by [FASTNEAR](https://fastnear.com) 💚
                     vec![InlineKeyboardButton::callback(
                         "🔄 Refresh",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::UtilitiesAccountInfoAccount(account_id))
                             .await,
                     )],
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
-                        context
-                            .bot()
-                            .to_callback_data(&TgCommand::OpenMainMenu)
-                            .await,
+                        context.to_callback_data(&TgCommand::OpenMainMenu).await,
                     )],
                 ]);
                 context.edit_or_send(message, buttons).await?;

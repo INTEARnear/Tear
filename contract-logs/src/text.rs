@@ -99,9 +99,10 @@ impl ContractLogsTextModule {
                             );
                             let buttons = vec![vec![InlineKeyboardButton::callback(
                                 "✏️ Edit log filters",
-                                bot.to_callback_data(&TgCommand::CustomLogsNotificationsText(
+                                bot.to_callback_data(
+                                    &TgCommand::CustomLogsNotificationsText(chat_id),
                                     chat_id,
-                                ))
+                                )
                                 .await,
                             )]];
                             let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -240,9 +241,10 @@ impl XeonBotModule for ContractLogsTextModule {
                     let message = "Invalid account ID\\. Try again\\.".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::CustomLogsNotificationsText(
-                            target_chat_id,
-                        ))
+                        bot.to_callback_data(
+                            &TgCommand::CustomLogsNotificationsText(target_chat_id),
+                            user_id,
+                        )
                         .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -261,6 +263,7 @@ impl XeonBotModule for ContractLogsTextModule {
                                 target_chat_id,
                                 account_id,
                             ),
+                            user_id,
                         )
                         .await,
                     ),
@@ -279,10 +282,13 @@ impl XeonBotModule for ContractLogsTextModule {
                     let message = "Invalid account ID\\. Try again\\.".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
-                        bot.to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
-                            target_chat_id,
-                            filter_index,
-                        ))
+                        bot.to_callback_data(
+                            &TgCommand::CustomLogsNotificationsTextEdit(
+                                target_chat_id,
+                                filter_index,
+                            ),
+                            user_id,
+                        )
                         .await,
                     )]];
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -302,6 +308,7 @@ impl XeonBotModule for ContractLogsTextModule {
                                 filter_index,
                                 account_id,
                             ),
+                            user_id,
                         )
                         .await,
                     ),
@@ -321,10 +328,13 @@ impl XeonBotModule for ContractLogsTextModule {
                     let buttons = if chat_id.is_user() {
                         vec![vec![InlineKeyboardButton::callback(
                             "⬅️ Cancel",
-                            bot.to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
-                                target_chat_id,
-                                filter_index,
-                            ))
+                            bot.to_callback_data(
+                                &TgCommand::CustomLogsNotificationsTextEdit(
+                                    target_chat_id,
+                                    filter_index,
+                                ),
+                                user_id,
+                            )
                             .await,
                         )]]
                     } else {
@@ -347,6 +357,7 @@ impl XeonBotModule for ContractLogsTextModule {
                                 filter_index,
                                 Some(predecessor_id),
                             ),
+                            user_id,
                         )
                         .await,
                     ),
@@ -373,6 +384,7 @@ impl XeonBotModule for ContractLogsTextModule {
                                 filter_index,
                                 Some(text.to_string()),
                             ),
+                            user_id,
                         )
                         .await,
                     ),
@@ -399,6 +411,7 @@ impl XeonBotModule for ContractLogsTextModule {
                                 filter_index,
                                 Some(text.to_string()),
                             ),
+                            user_id,
                         )
                         .await,
                     ),
@@ -425,6 +438,7 @@ impl XeonBotModule for ContractLogsTextModule {
                                 filter_index,
                                 Some(text.to_string()),
                             ),
+                            user_id,
                         )
                         .await,
                     ),
@@ -451,6 +465,7 @@ impl XeonBotModule for ContractLogsTextModule {
                                 filter_index,
                                 Some(text.to_string()),
                             ),
+                            user_id,
                         )
                         .await,
                     ),
@@ -508,7 +523,6 @@ impl XeonBotModule for ContractLogsTextModule {
                 let mut buttons = vec![vec![InlineKeyboardButton::callback(
                     "🗑 Remove all",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::CustomLogsNotificationsTextRemoveAll(
                             target_chat_id,
                         ))
@@ -580,7 +594,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     filters.push(InlineKeyboardButton::callback(
                         format!("✏️ Edit {i}"),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 i,
@@ -598,7 +611,6 @@ impl XeonBotModule for ContractLogsTextModule {
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "➕ Add a new filter",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::CustomLogsNotificationsTextAddFilter(
                             target_chat_id,
                         ))
@@ -607,7 +619,6 @@ impl XeonBotModule for ContractLogsTextModule {
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::ContractLogsNotificationsSettings(
                             target_chat_id,
                         ))
@@ -640,7 +651,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsText(
                                 target_chat_id,
                             ))
@@ -713,7 +723,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "✏️ Account ID",
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::CustomLogsNotificationsTextEditAccountId(
                                         target_chat_id,
@@ -725,7 +734,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "✏️ Predecessor ID",
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::CustomLogsNotificationsTextEditPredecessorId(
                                         target_chat_id,
@@ -739,7 +747,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "✏️ Text: Starts With",
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::CustomLogsNotificationsTextEditStartsWith(
                                         target_chat_id,
@@ -751,7 +758,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "✏️ Text: Ends With",
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::CustomLogsNotificationsTextEditEndsWith(
                                         target_chat_id,
@@ -765,7 +771,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "✏️ Text: Exact Match",
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::CustomLogsNotificationsTextEditExactMatch(
                                         target_chat_id,
@@ -777,7 +782,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "✏️ Text: Contains",
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::CustomLogsNotificationsTextEditContains(
                                         target_chat_id,
@@ -790,7 +794,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "🌐 Network",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEditNetwork(
                                 target_chat_id,
                                 filter_index,
@@ -801,7 +804,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "🗑 Remove",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::CustomLogsNotificationsTextRemoveOne(
                                     target_chat_id,
                                     filter_index,
@@ -811,7 +813,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "⬅️ Back",
                             context
-                                .bot()
                                 .to_callback_data(&TgCommand::CustomLogsNotificationsText(
                                     target_chat_id,
                                 ))
@@ -849,7 +850,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsText(
                                 target_chat_id,
                             ))
@@ -879,7 +879,6 @@ impl XeonBotModule for ContractLogsTextModule {
                             let buttons = vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Back",
                                 context
-                                    .bot()
                                     .to_callback_data(&TgCommand::CustomLogsNotificationsText(
                                         target_chat_id,
                                     ))
@@ -905,7 +904,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsText(
                                 target_chat_id,
                             ))
@@ -932,7 +930,6 @@ impl XeonBotModule for ContractLogsTextModule {
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::CustomLogsNotificationsText(target_chat_id))
                         .await,
                 )]];
@@ -959,7 +956,6 @@ impl XeonBotModule for ContractLogsTextModule {
                 let buttons = vec![vec![InlineKeyboardButton::callback(
                     "⬅️ Cancel",
                     context
-                        .bot()
                         .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                             target_chat_id,
                             filter_index,
@@ -993,7 +989,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "🗑 Clear",
                         context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::CustomLogsNotificationsTextEditPredecessorIdConfirm(
                                     target_chat_id,
@@ -1006,7 +1001,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1038,7 +1032,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "🗑 Clear",
                         context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::CustomLogsNotificationsTextEditStartsWithConfirm(
                                     target_chat_id,
@@ -1051,7 +1044,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1083,7 +1075,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "🗑 Clear",
                         context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::CustomLogsNotificationsTextEditEndsWithConfirm(
                                     target_chat_id,
@@ -1096,7 +1087,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1128,7 +1118,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "🗑 Clear",
                         context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::CustomLogsNotificationsTextEditExactMatchConfirm(
                                     target_chat_id,
@@ -1141,7 +1130,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1173,7 +1161,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "🗑 Clear",
                         context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::CustomLogsNotificationsTextEditContainsConfirm(
                                     target_chat_id,
@@ -1186,7 +1173,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1243,7 +1229,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsText(
                                 target_chat_id,
                             ))
@@ -1288,7 +1273,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1334,7 +1318,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1380,7 +1363,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1426,7 +1408,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1472,7 +1453,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1518,7 +1498,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1539,7 +1518,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "🗑 Any",
                         context
-                            .bot()
                             .to_callback_data(
                                 &TgCommand::CustomLogsNotificationsTextEditNetworkConfirm(
                                     target_chat_id,
@@ -1553,7 +1531,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "🌐 Mainnet",
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::CustomLogsNotificationsTextEditNetworkConfirm(
                                         target_chat_id,
@@ -1566,7 +1543,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         InlineKeyboardButton::callback(
                             "🧑‍💻 Testnet",
                             context
-                                .bot()
                                 .to_callback_data(
                                     &TgCommand::CustomLogsNotificationsTextEditNetworkConfirm(
                                         target_chat_id,
@@ -1580,7 +1556,6 @@ impl XeonBotModule for ContractLogsTextModule {
                     vec![InlineKeyboardButton::callback(
                         "⬅️ Cancel",
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,
@@ -1631,7 +1606,6 @@ impl XeonBotModule for ContractLogsTextModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::CustomLogsNotificationsTextEdit(
                                 target_chat_id,
                                 filter_index,

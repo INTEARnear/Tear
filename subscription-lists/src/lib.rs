@@ -174,18 +174,24 @@ impl XeonBotModule for SubscriptionListsModule {
                 let buttons = vec![vec![
                     InlineKeyboardButton::callback(
                         "✅ Confirm",
-                        bot.to_callback_data(&TgCommand::SubscriptionListsAnnounceConfirm {
-                            list,
-                            message_text: message_text.clone(),
-                            attachment: attachment.clone(),
-                        })
+                        bot.to_callback_data(
+                            &TgCommand::SubscriptionListsAnnounceConfirm {
+                                list,
+                                message_text: message_text.clone(),
+                                attachment: attachment.clone(),
+                            },
+                            user_id,
+                        )
                         .await,
                     ),
                     InlineKeyboardButton::callback(
                         "❌ Cancel",
-                        bot.to_callback_data(&TgCommand::GenericDeleteCurrentMessage {
-                            allowed_user: Some(user_id),
-                        })
+                        bot.to_callback_data(
+                            &TgCommand::GenericDeleteCurrentMessage {
+                                allowed_user: Some(user_id),
+                            },
+                            user_id,
+                        )
                         .await,
                     ),
                 ]];
@@ -253,7 +259,6 @@ impl XeonBotModule for SubscriptionListsModule {
                     buttons.push(vec![InlineKeyboardButton::callback(
                         format!("{emoji} {list_name}"),
                         context
-                            .bot()
                             .to_callback_data(&TgCommand::SubscriptionListsToggle {
                                 list,
                                 target_chat_id,
@@ -264,10 +269,7 @@ impl XeonBotModule for SubscriptionListsModule {
 
                 buttons.push(vec![InlineKeyboardButton::callback(
                     "⬅️ Back",
-                    context
-                        .bot()
-                        .to_callback_data(&TgCommand::OpenMainMenu)
-                        .await,
+                    context.to_callback_data(&TgCommand::OpenMainMenu).await,
                 )]);
 
                 context
@@ -306,7 +308,6 @@ impl XeonBotModule for SubscriptionListsModule {
                         context.chat_id(),
                         context.message_id(),
                         &context
-                            .bot()
                             .to_callback_data(&TgCommand::SubscriptionListsSettings(target_chat_id))
                             .await,
                     ),

@@ -31,8 +31,11 @@ pub async fn handle_input(
         let message = "Invalid number".to_string();
         let buttons = vec![vec![InlineKeyboardButton::callback(
             "⬅️ Back",
-            bot.to_callback_data(&TgCommand::AiModeratorFirstMessages(target_chat_id))
-                .await,
+            bot.to_callback_data(
+                &TgCommand::AiModeratorFirstMessages(target_chat_id),
+                user_id,
+            )
+            .await,
         )]];
         let reply_markup = InlineKeyboardMarkup::new(buttons);
         bot.send_text_message(chat_id.into(), message, reply_markup)
@@ -61,46 +64,41 @@ pub async fn handle_button(
         vec![
             InlineKeyboardButton::callback(
                 "1",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorFirstMessagesConfirm(
-                        target_chat_id,
-                        1,
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorFirstMessagesConfirm(
+                    target_chat_id,
+                    1,
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 "3",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorFirstMessagesConfirm(
-                        target_chat_id,
-                        3,
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorFirstMessagesConfirm(
+                    target_chat_id,
+                    3,
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 "10",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorFirstMessagesConfirm(
-                        target_chat_id,
-                        10,
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorFirstMessagesConfirm(
+                    target_chat_id,
+                    10,
+                ))
+                .await,
             ),
         ],
         vec![
             InlineKeyboardButton::callback(
                 "All",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorFirstMessagesConfirm(
-                        target_chat_id,
-                        u32::MAX as usize,
-                    ))
-                    .await,
+                ctx.to_callback_data(&TgCommand::AiModeratorFirstMessagesConfirm(
+                    target_chat_id,
+                    u32::MAX as usize,
+                ))
+                .await,
             ),
             InlineKeyboardButton::callback(
                 "⬅️ Back",
-                ctx.bot()
-                    .to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
+                ctx.to_callback_data(&TgCommand::AiModeratorAiSettings(target_chat_id))
                     .await,
             ),
         ],
