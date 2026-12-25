@@ -1,3 +1,4 @@
+use bigdecimal::BigDecimal;
 use inindexer::near_utils::dec_format;
 use near_primitives::types::AccountId;
 use serde::{Deserialize, Serialize};
@@ -231,6 +232,16 @@ pub async fn format_account_id(account_id: &AccountId, place: CosmeticsPlace<'_>
         name = markdown::escape(account_id.as_ref()),
         explorers = format_account_explorer_links(account_id),
     )
+}
+
+/// Parses an amount that a user typed. `BigDecimal` also accepts numbers like `1e1000000000`, and
+/// writes out all of their digits when converting them to an integer, so they aren't allowed here.
+pub fn parse_amount(text: &str) -> Option<BigDecimal> {
+    const MAX_LENGTH: usize = 80;
+    if text.len() > MAX_LENGTH || text.contains(['e', 'E']) {
+        return None;
+    }
+    text.parse().ok()
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, Default)]

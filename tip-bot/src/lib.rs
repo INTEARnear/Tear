@@ -48,6 +48,7 @@ use tearbot_common::utils::tokens::StringifiedBalance;
 use tearbot_common::utils::tokens::format_near_amount;
 use tearbot_common::utils::tokens::format_tokens;
 use tearbot_common::utils::tokens::get_ft_metadata;
+use tearbot_common::utils::tokens::parse_amount;
 use tearbot_common::xeon::{TokenScore, XeonBotModule, XeonState};
 
 pub struct TipBotModule {
@@ -403,7 +404,7 @@ impl XeonBotModule for TipBotModule {
                         (dollar_amount / token_price_raw) as u128
                     } else {
                         let amount_str = amount.replace(",", "");
-                        let Ok(amount_bd) = amount_str.parse::<BigDecimal>() else {
+                        let Some(amount_bd) = parse_amount(&amount_str) else {
                             return Ok(());
                         };
 

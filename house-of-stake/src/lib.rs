@@ -28,6 +28,7 @@ use tearbot_common::{
         store::PersistentCachedStore,
         tokens::{
             NEAR_DECIMALS, StringifiedBalance, format_account_id, format_near_amount_without_price,
+            parse_amount,
         },
     },
     xeon::{XeonBotModule, XeonState},
@@ -587,13 +588,12 @@ impl XeonBotModule for HouseOfStakeModule {
                     return Ok(());
                 }
 
-                let near_amount = if let Ok(amount) = text
-                    .to_lowercase()
-                    .trim_end_matches("near")
-                    .trim_end_matches("ve")
-                    .trim()
-                    .parse::<BigDecimal>()
-                {
+                let near_amount = if let Some(amount) = parse_amount(
+                    text.to_lowercase()
+                        .trim_end_matches("near")
+                        .trim_end_matches("ve")
+                        .trim(),
+                ) {
                     if amount <= 0 {
                         let message =
                             "Invalid amount\\. Please enter a positive number\\.".to_string();
