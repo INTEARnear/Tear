@@ -4,7 +4,8 @@ use ab_glyph::FontRef;
 use chrono::{DateTime, Timelike, Utc};
 use imageproc::{
     drawing::{draw_filled_rect_mut, draw_text_mut, text_size},
-    image::{ImageFormat, Rgb, RgbImage},
+    image::{ImageFormat, Rgb, RgbImage, Rgba, load_from_memory},
+    pixelops::interpolate,
     rect::Rect,
 };
 use tearbot_common::utils::tokens::{format_number, format_usd_amount};
@@ -28,6 +29,7 @@ const MAX_CANDLE_SPACING: f64 = 20.0;
 const PRICE_GRID_LINES: f64 = 10.0;
 const HOURS_BETWEEN_TIME_LABELS: u32 = 4;
 const MAX_SYMBOL_LENGTH: usize = 16;
+const WATERMARK_OPACITY: f32 = 0.4;
 
 const TITLE_FONT_SIZE: f32 = 40.0;
 const FONT_SIZE: f32 = 22.0;
@@ -47,6 +49,18 @@ pub fn draw_chart(symbol: &str, candles: &[Candle]) -> Vec<u8> {
     let bold = FontRef::try_from_slice(include_bytes!("../assets/Roboto-Bold.ttf")).unwrap();
     let light = FontRef::try_from_slice(include_bytes!("../assets/Roboto-Light.ttf")).unwrap();
     let mut image = RgbImage::from_pixel(WIDTH, HEIGHT, BACKGROUND);
+
+    // Drawn first, so that it's behind the price labels and the candles
+    let watermark = load_from_memory(include_bytes!("../assets/intear-logo.png"))
+        .unwrap()
+        .into_rgba8();
+    let watermark_left = WIDTH - PADDING as u32 - watermark.width();
+    let watermark_top = HEIGHT - PADDING as u32 - watermark.height();
+    for (x, y, &Rgba([r, g, b, alpha])) in watermark.enumerate_pixels() {
+        let opacity = alpha as f32 / 255.0 * WATERMARK_OPACITY;
+        let pixel = image.get_pixel_mut(watermark_left + x, watermark_top + y);
+        *pixel = interpolate(Rgb([r, g, b]), *pixel, opacity);
+    }
 
     let first = candles.first().expect("No candles to draw");
     let last = candles.last().expect("No candles to draw");
