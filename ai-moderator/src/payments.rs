@@ -86,7 +86,11 @@ pub async fn open_billing(
         .map(|last_charged| last_charged + chrono::Duration::days(30))
         .filter(|date| *date > Utc::now());
     let next_charge = if let Some(date) = next_charge_date {
-        format!("{}", date.format("%Y\\-%m\\-%d"))
+        format!(
+            "![{}](tg://time?unix={}&format=D)",
+            date.format("%Y\\-%m\\-%d"),
+            date.timestamp()
+        )
     } else if required > 0 {
         "Now \\(charge pending\\)".to_string()
     } else {

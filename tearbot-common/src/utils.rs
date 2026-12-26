@@ -15,10 +15,11 @@ pub mod transfer;
 
 use std::time::Duration;
 
+use chrono::{DateTime, Utc};
 use near_api::{NetworkConfig, RPCEndpoint};
 use near_primitives::{hash::CryptoHash, types::AccountId};
 use serde::{Deserialize, Serialize};
-use teloxide::{prelude::UserId, types::ChatId};
+use teloxide::{prelude::UserId, types::ChatId, utils::markdown};
 
 pub const SLIME_USER_ID: UserId = if cfg!(debug_assertions) {
     UserId(5000853605)
@@ -54,6 +55,17 @@ pub fn format_duration(duration: Duration) -> String {
         result.push_str("in less than a second");
     }
     result.trim_end().to_string()
+}
+
+/// In the time zone and language of whoever reads it. Telegram apps that don't support it show UTC.
+pub fn format_date_time(date_time: DateTime<Utc>) -> String {
+    let utc = markdown::escape(&date_time.format("%Y-%m-%d %H:%M UTC").to_string());
+    let timestamp = date_time.timestamp();
+    // Telegram doesn't support dates after 2038
+    if timestamp > i32::MAX.into() {
+        return utc;
+    }
+    format!("![{utc}](tg://time?unix={timestamp}&format=Dt)")
 }
 
 pub fn parse_duration(input: &str) -> Option<Duration> {

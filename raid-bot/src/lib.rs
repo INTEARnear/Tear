@@ -32,10 +32,10 @@ use tearbot_common::utils::SLIME_USER_ID;
 use tearbot_common::utils::UserInChat;
 use tearbot_common::utils::apis::get_x_username;
 use tearbot_common::utils::chat::{check_admin_permission_in_chat, get_chat_title_cached_5m};
-use tearbot_common::utils::format_duration;
 use tearbot_common::utils::requests::get_reqwest_client;
 use tearbot_common::utils::rpc::view_cached_5m;
 use tearbot_common::utils::store::PersistentCachedStore;
+use tearbot_common::utils::{format_date_time, format_duration};
 use tearbot_common::xeon::{XeonBotModule, XeonState};
 use tokio::sync::RwLock;
 
@@ -1737,8 +1737,7 @@ impl XeonBotModule for RaidBotModule {
                         let next_reset = floored
                             + chrono::Duration::from_std(interval)
                                 .unwrap_or(chrono::Duration::zero());
-                        let formatted_time = next_reset.format("%Y-%m-%d %H:%M UTC").to_string();
-                        format!("\n\n_Next reset:_ {}", markdown::escape(&formatted_time))
+                        format!("\n\n_Next reset:_ {}", format_date_time(next_reset))
                     } else {
                         String::new()
                     };
@@ -2425,51 +2424,49 @@ Use `/raid <tweet_url>` in the chat to create a raid, and `/stop` to stop it bef
                     return Ok(());
                 }
 
-                let next_reset_message = if let Some(bot_config) =
-                    self.bot_configs.get(&context.bot().id())
-                {
-                    let mut chat_config = bot_config
-                        .chat_configs
-                        .get(&target_chat_id)
-                        .await
-                        .unwrap_or_default();
+                let next_reset_message =
+                    if let Some(bot_config) = self.bot_configs.get(&context.bot().id()) {
+                        let mut chat_config = bot_config
+                            .chat_configs
+                            .get(&target_chat_id)
+                            .await
+                            .unwrap_or_default();
 
-                    chat_config.leaderboard_reset_interval = reset_interval;
-                    if reset_interval.is_some() && chat_config.last_reset.is_none() {
-                        let now = Utc::now();
-                        let floored = now
-                            .with_minute(0)
-                            .and_then(|t| t.with_second(0))
-                            .and_then(|t| t.with_nanosecond(0))
-                            .unwrap_or(now);
-                        chat_config.last_reset = Some(floored);
-                    }
+                        chat_config.leaderboard_reset_interval = reset_interval;
+                        if reset_interval.is_some() && chat_config.last_reset.is_none() {
+                            let now = Utc::now();
+                            let floored = now
+                                .with_minute(0)
+                                .and_then(|t| t.with_second(0))
+                                .and_then(|t| t.with_nanosecond(0))
+                                .unwrap_or(now);
+                            chat_config.last_reset = Some(floored);
+                        }
 
-                    let next_reset_info = if let (Some(interval), Some(last_reset)) = (
-                        chat_config.leaderboard_reset_interval,
-                        chat_config.last_reset,
-                    ) {
-                        let next_reset = last_reset
-                            + chrono::Duration::from_std(interval)
-                                .unwrap_or(chrono::Duration::zero());
-                        let formatted_time = next_reset.format("%Y-%m-%d %H:%M UTC").to_string();
-                        Some(format!(
-                            "\n\n_Next reset:_ {}",
-                            markdown::escape(&formatted_time)
-                        ))
+                        let next_reset_info = if let (Some(interval), Some(last_reset)) = (
+                            chat_config.leaderboard_reset_interval,
+                            chat_config.last_reset,
+                        ) {
+                            let next_reset = last_reset
+                                + chrono::Duration::from_std(interval)
+                                    .unwrap_or(chrono::Duration::zero());
+                            Some(format!(
+                                "\n\n_Next reset:_ {}",
+                                format_date_time(next_reset)
+                            ))
+                        } else {
+                            None
+                        };
+
+                        bot_config
+                            .chat_configs
+                            .insert_or_update(target_chat_id, chat_config)
+                            .await?;
+
+                        next_reset_info
                     } else {
                         None
                     };
-
-                    bot_config
-                        .chat_configs
-                        .insert_or_update(target_chat_id, chat_config)
-                        .await?;
-
-                    next_reset_info
-                } else {
-                    None
-                };
 
                 if let Some(next_reset_msg) = next_reset_message {
                     let for_chat_name = markdown::escape(

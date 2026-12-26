@@ -1050,3 +1050,73 @@ index 960e30b..1b18935 100644
 +        assert!(message.show_caption_above_media());
 +    }
  }
+diff --git a/src/types/message_entity.rs b/src/types/message_entity.rs
+index 098f592..52f0467 100644
+--- a/src/types/message_entity.rs
++++ b/src/types/message_entity.rs
+@@ -256,6 +256,8 @@ pub enum MessageEntityKind {
+     Url,
+     Email,
+     PhoneNumber,
++    BankCardNumber,
++    TonAddress,
+     Bold,
+     Blockquote,
+     ExpandableBlockquote,
+@@ -268,6 +270,7 @@ pub enum MessageEntityKind {
+     TextLink { url: reqwest::Url },
+     TextMention { user: User },
+     CustomEmoji { custom_emoji_id: CustomEmojiId },
++    DateTime { unix_time: i64, date_time_format: Option<String> },
+ }
+ 
+ #[cfg(test)]
+@@ -324,6 +327,26 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn date_time() {
++        use serde_json::from_str;
++
++        assert_eq!(
++            MessageEntity {
++                kind: MessageEntityKind::DateTime {
++                    unix_time: 1647531900,
++                    date_time_format: Some("Dt".to_owned()),
++                },
++                offset: 0,
++                length: 14
++            },
++            from_str::<MessageEntity>(
++                r#"{"type":"date_time","offset":0,"length":14,"unix_time":1647531900,"date_time_format":"Dt"}"#
++            )
++            .unwrap()
++        );
++    }
++
+     #[test]
+     fn pre() {
+         use serde_json::from_str;
+diff --git a/src/util.rs b/src/util.rs
+index aa133cc..6843c8f 100644
+--- a/src/util.rs
++++ b/src/util.rs
+@@ -43,6 +43,8 @@ pub(crate) fn mentioned_users_from_entities(
+         | Url
+         | Email
+         | PhoneNumber
++        | BankCardNumber
++        | TonAddress
+         | Bold
+         | Blockquote
+         | ExpandableBlockquote
+@@ -53,6 +55,7 @@ pub(crate) fn mentioned_users_from_entities(
+         | Code
+         | Pre { language: _ }
+         | TextLink { url: _ }
+-        | CustomEmoji { custom_emoji_id: _ } => None,
++        | CustomEmoji { custom_emoji_id: _ }
++        | DateTime { unix_time: _, date_time_format: _ } => None,
+     })
+ }

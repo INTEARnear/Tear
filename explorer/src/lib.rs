@@ -1,13 +1,11 @@
-use std::{collections::BTreeMap, str::FromStr};
+use std::{cmp::Reverse, collections::BTreeMap, str::FromStr};
 
 use anyhow::Result;
 use async_trait::async_trait;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use futures_util::future::join_all;
 use itertools::Itertools;
-use near_jsonrpc_primitives::types::{
-    receipts::RpcReceiptResponse, transactions::RpcTransactionResponse,
-};
+use near_jsonrpc_primitives::types::receipts::RpcReceiptResponse;
 use rand::Rng;
 use serde::Deserialize;
 use tearbot_common::{
@@ -15,10 +13,10 @@ use tearbot_common::{
     near_primitives::{
         action::{Action, delegate::VersionedDelegateActionPayload},
         hash::CryptoHash,
-        types::{AccountId, BlockHeight, BlockId},
+        types::{AccountId, BlockHeight},
         views::{
-            AccessKeyPermissionView, ActionView, FinalExecutionStatus, ReceiptEnumView,
-            TransactionEnvelopeView, TxExecutionStatus,
+            AccessKeyPermissionView, ActionView, ExecutionOutcomeView, ExecutionStatusView,
+            ReceiptEnumView, TransactionEnvelopeView,
         },
     },
     teloxide::{
@@ -35,10 +33,10 @@ use tearbot_common::{
         apis::search_token,
         cosmetics::CosmeticsPlace,
         explorers::format_tx_explorer_links,
-        format_duration,
+        format_date_time, format_duration,
         intear_api::{INTEAR_API_URL, Table},
-        requests::get_cached_30s,
-        rpc::{archive_rpc, get_block_timestamp, rpc, view_account_cached_30s},
+        requests::{get_cached_30s, get_reqwest_client},
+        rpc::{rpc, view_account_cached_30s},
         tokens::{
             format_account_id, format_near_amount, format_tokens, format_usd_amount,
             get_ft_metadata,
@@ -54,6 +52,8 @@ pub struct ExplorerModule;
 struct ApiTrade {
     trader: AccountId,
     height: BlockHeight,
+    #[serde(with = "chrono::serde::ts_milliseconds")]
+    timestamp_millis: DateTime<Utc>,
     transaction_id: CryptoHash,
     token_in: AccountId,
     amount_in: String,
@@ -64,12 +64,14 @@ struct ApiTrade {
 struct Swap {
     trader: AccountId,
     block_height: BlockHeight,
+    timestamp: DateTime<Utc>,
     transaction_id: CryptoHash,
     balance_changes: BTreeMap<AccountId, i128>,
 }
 
 impl ApiTrade {
-    const FIELDS: &str = "trader,height,transaction_id,token_in,amount_in,token_out,amount_out";
+    const FIELDS: &str =
+        "trader,height,timestamp_millis,transaction_id,token_in,amount_in,token_out,amount_out";
 
     /// The latest trades matching `filter`, a query string like `trader=alice.near`
     async fn get_latest(filter: &str) -> Result<Vec<Self>> {
@@ -90,9 +92,74 @@ impl ApiTrade {
         Some(Swap {
             trader: self.trader,
             block_height: self.height,
+            timestamp: self.timestamp_millis,
             transaction_id: self.transaction_id,
             balance_changes,
         })
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct FastnearTransaction {
+    transaction: TransactionEnvelopeView,
+    execution_outcome: FastnearOutcome,
+    receipts: Vec<FastnearReceipt>,
+}
+
+#[derive(Debug, Deserialize)]
+struct FastnearReceipt {
+    execution_outcome: FastnearOutcome,
+}
+
+#[derive(Debug, Deserialize)]
+struct FastnearOutcome {
+    id: CryptoHash,
+    block_hash: CryptoHash,
+    #[serde(with = "chrono::serde::ts_nanoseconds")]
+    block_timestamp: DateTime<Utc>,
+    outcome: ExecutionOutcomeView,
+}
+
+impl FastnearTransaction {
+    /// From newest to oldest, up to 20 at once
+    async fn get(tx_hashes: &[CryptoHash]) -> Result<Vec<Self>> {
+        #[derive(Deserialize)]
+        struct Response {
+            transactions: Vec<FastnearTransaction>,
+        }
+
+        let mut transactions = get_reqwest_client()
+            .post("https://tx.main.fastnear.com/v0/transactions")
+            .json(&serde_json::json!({ "tx_hashes": tx_hashes }))
+            .send()
+            .await?
+            .error_for_status()?
+            .json::<Response>()
+            .await?
+            .transactions;
+        // New transactions can be there twice, one of them without some of the receipts
+        transactions.sort_by_key(|tx| {
+            Reverse((
+                tx.execution_outcome.block_timestamp,
+                tx.execution_outcome.id,
+                tx.receipts.len(),
+            ))
+        });
+        transactions.dedup_by_key(|tx| tx.execution_outcome.id);
+        Ok(transactions)
+    }
+
+    fn status(&self) -> &ExecutionStatusView {
+        let mut status = &self.execution_outcome.outcome.status;
+        while let ExecutionStatusView::SuccessReceiptId(receipt_id) = status
+            && let Some(receipt) = self
+                .receipts
+                .iter()
+                .find(|receipt| receipt.execution_outcome.id == *receipt_id)
+        {
+            status = &receipt.execution_outcome.outcome.status;
+        }
+        status
     }
 }
 
@@ -157,7 +224,7 @@ impl XeonBotModule for ExplorerModule {
         results.extend(self.get_tokens(bot, &query.query).await);
 
         if let Ok(tx_hash) = CryptoHash::from_str(&query.query) {
-            results.extend(self.try_get_tx(bot, tx_hash).await);
+            results.extend(self.try_get_txs(bot, &[tx_hash]).await);
         }
 
         if let Ok(receipt_hash) = CryptoHash::from_str(&query.query) {
@@ -191,7 +258,7 @@ impl ExplorerModule {
                             InlineQueryResultArticle::new(
                                 random_id(),
                                 format!(
-                                    "{}{}",
+                                    "{}, {} ago",
                                     match &trade.balance_changes.iter().collect::<Vec<_>>()[..] {
                                         [(token1, amount1), (token2, amount2)] => {
                                             if **amount1 > 0 && **amount2 < 0 {
@@ -262,19 +329,9 @@ impl ExplorerModule {
                                             result.join(", ")
                                         }
                                     },
-                                    if let Ok(timestamp) =
-                                        get_block_timestamp(BlockId::Height(trade.block_height))
-                                            .await
-                                    {
-                                        format!(
-                                            ", {} ago",
-                                            markdown::escape(&format_duration(
-                                                (Utc::now() - timestamp).to_std().unwrap()
-                                            ))
-                                        )
-                                    } else {
-                                        "".to_string()
-                                    }
+                                    format_duration(
+                                        (Utc::now() - trade.timestamp).to_std().unwrap_or_default()
+                                    )
                                 ),
                                 InputMessageContent::Text(
                                     InputMessageContentText::new(format!(
@@ -282,7 +339,7 @@ impl ExplorerModule {
 *Trade*:{balance_changes}
 
 *Trader*: {trader}
-*Block*: {block}
+*Block*: `{block_height}` \\({date_time}\\)
 Tx: {tx_links}
                             ",
                                         balance_changes = markdown::escape(&match &trade
@@ -363,18 +420,8 @@ Tx: {tx_links}
                                         )
                                         .await,
                                         tx_links = format_tx_explorer_links(trade.transaction_id),
-                                        block = if let Ok(timestamp) =
-                                            get_block_timestamp(BlockId::Height(trade.block_height))
-                                                .await
-                                        {
-                                            format!(
-                                                "`{}` \\({}\\)",
-                                                trade.block_height,
-                                                markdown::escape(&timestamp.to_string())
-                                            )
-                                        } else {
-                                            format!("`{}`", trade.block_height)
-                                        },
+                                        block_height = trade.block_height,
+                                        date_time = format_date_time(trade.timestamp),
                                     ))
                                     .parse_mode(ParseMode::MarkdownV2)
                                     .link_preview_options(
@@ -422,7 +469,7 @@ Tx: {tx_links}
                             InlineQueryResultArticle::new(
                                 random_id(),
                                 format!(
-                                    "{}: {}{}",
+                                    "{}: {}, {} ago",
                                     trade.trader,
                                     match &trade.balance_changes.iter().collect::<Vec<_>>()[..] {
                                         [(token1, amount1), (token2, amount2)] => {
@@ -494,19 +541,9 @@ Tx: {tx_links}
                                             result.join(", ")
                                         }
                                     },
-                                    if let Ok(timestamp) =
-                                        get_block_timestamp(BlockId::Height(trade.block_height))
-                                            .await
-                                    {
-                                        format!(
-                                            ", {} ago",
-                                            markdown::escape(&format_duration(
-                                                (Utc::now() - timestamp).to_std().unwrap()
-                                            ))
-                                        )
-                                    } else {
-                                        "".to_string()
-                                    }
+                                    format_duration(
+                                        (Utc::now() - trade.timestamp).to_std().unwrap_or_default()
+                                    )
                                 ),
                                 InputMessageContent::Text(
                                     InputMessageContentText::new(format!(
@@ -514,7 +551,7 @@ Tx: {tx_links}
 *Trade*:{balance_changes}
 
 *Trader*: {trader}
-*Block*: {block}
+*Block*: `{block_height}` \\({date_time}\\)
 
 Tx: {tx_links}
                             ",
@@ -596,18 +633,8 @@ Tx: {tx_links}
                                         )
                                         .await,
                                         tx_links = format_tx_explorer_links(trade.transaction_id),
-                                        block = if let Ok(timestamp) =
-                                            get_block_timestamp(BlockId::Height(trade.block_height))
-                                                .await
-                                        {
-                                            format!(
-                                                "`{}` \\({}\\)",
-                                                trade.block_height,
-                                                markdown::escape(&timestamp.to_string())
-                                            )
-                                        } else {
-                                            format!("`{}`", trade.block_height)
-                                        },
+                                        block_height = trade.block_height,
+                                        date_time = format_date_time(trade.timestamp),
                                     ))
                                     .parse_mode(ParseMode::MarkdownV2)
                                     .link_preview_options(
@@ -654,12 +681,11 @@ Tx: {tx_links}
         .await
         .and_then(|transactions| Ok(transactions.into_objects::<Transaction>()?))
         {
-            let futures = transactions
+            let tx_hashes = transactions
                 .into_iter()
-                .map(|tx| self.try_get_tx(bot, tx.transaction_id));
-
-            let results = join_all(futures).await;
-            results.into_iter().flatten().collect()
+                .map(|tx| tx.transaction_id)
+                .collect::<Vec<_>>();
+            self.try_get_txs(bot, &tx_hashes).await
         } else {
             vec![]
         }
@@ -754,179 +780,114 @@ CA: `{ca}`
         results
     }
 
-    async fn try_get_tx(&self, bot: &BotData, tx_hash: CryptoHash) -> Vec<InlineQueryResult> {
-        if let Ok(tx) = archive_rpc::<_, RpcTransactionResponse>(serde_json::json!({
-            "id": "dontcare",
-            "jsonrpc": "2.0",
-            "method": "tx",
-            "params": {
-                "sender_account_id": "near",
-                "tx_hash": tx_hash.to_string(),
-                "wait_until": "NONE",
-            },
-        }))
-        .await
-        {
-            if let Some(outcome) = tx.final_execution_outcome {
-                let outcome = outcome.into_outcome();
-                let status = match &outcome.status {
-                    FinalExecutionStatus::NotStarted => "In progress".to_string(),
-                    FinalExecutionStatus::Started => "In progress".to_string(),
-                    FinalExecutionStatus::Failure(err) => {
-                        format!("Failed: {}", markdown::escape(&err.to_string()))
-                    }
-                    FinalExecutionStatus::SuccessValue(value) => format!(
-                        "Success{}",
-                        if value.is_empty() {
-                            String::new()
-                        } else {
-                            format!(
-                                ", returned value `{}`",
-                                markdown::escape(&match String::from_utf8(value.clone()) {
-                                    Ok(value) => markdown::escape_code(&value),
-                                    Err(_) => format!("{value:X?}"),
-                                })
-                            )
-                        }
-                    ),
-                };
-                vec![InlineQueryResult::Article(InlineQueryResultArticle::new(
-                    random_id(),
+    async fn try_get_txs(&self, bot: &BotData, tx_hashes: &[CryptoHash]) -> Vec<InlineQueryResult> {
+        match FastnearTransaction::get(tx_hashes).await {
+            Ok(transactions) => {
+                join_all(transactions.iter().map(|tx| self.format_tx(bot, tx))).await
+            }
+            Err(err) => {
+                log::warn!("Failed to get transactions {tx_hashes:?}: {err:?}");
+                vec![]
+            }
+        }
+    }
+
+    async fn format_tx(&self, bot: &BotData, tx: &FastnearTransaction) -> InlineQueryResult {
+        let tx_hash = tx.execution_outcome.id;
+        let status = match tx.status() {
+            ExecutionStatusView::Unknown | ExecutionStatusView::SuccessReceiptId(_) => {
+                "In progress".to_string()
+            }
+            ExecutionStatusView::Failure(err) => {
+                format!("Failed: {}", markdown::escape(&err.to_string()))
+            }
+            ExecutionStatusView::SuccessValue(value) => format!(
+                "Success{}",
+                if value.is_empty() {
+                    String::new()
+                } else {
                     format!(
-                        "Transaction {}...{}{}",
-                        &tx_hash.to_string()[..4],
-                        &tx_hash.to_string()[tx_hash.to_string().len() - 4..],
-                        if let Ok(timestamp) = get_block_timestamp(BlockId::Hash(
-                            outcome.transaction_outcome.block_hash
-                        ))
-                        .await
-                        {
-                            format!(
-                                ", {} ago",
-                                format_duration((Utc::now() - timestamp).to_std().unwrap())
-                            )
-                        } else {
-                            String::new()
-                        },
-                    ),
-                    InputMessageContent::Text(
-                        InputMessageContentText::new(format!(
-                            "
+                        ", returned value `{}`",
+                        markdown::escape(&match String::from_utf8(value.clone()) {
+                            Ok(value) => markdown::escape_code(&value),
+                            Err(_) => format!("{value:X?}"),
+                        })
+                    )
+                }
+            ),
+        };
+        InlineQueryResult::Article(InlineQueryResultArticle::new(
+            random_id(),
+            format!(
+                "Transaction {}...{}, {} ago",
+                &tx_hash.to_string()[..4],
+                &tx_hash.to_string()[tx_hash.to_string().len() - 4..],
+                format_duration(
+                    (Utc::now() - tx.execution_outcome.block_timestamp)
+                        .to_std()
+                        .unwrap_or_default()
+                ),
+            ),
+            InputMessageContent::Text(
+                InputMessageContentText::new(format!(
+                    "
 *Transaction*: `{tx_hash}`
 *Status*: {status}
 {participants}
-*In Block*: {in_block}
+*In Block*: `{block_hash}` \\({date_time}\\)
 *Gas Fees Burnt*: {fees_burnt}
 *Actions*:
 {actions}
 
 Tx: {tx_links}
                         ",
-                            tx_links = format_tx_explorer_links(tx_hash),
-                            participants = match &outcome.transaction {
-                                TransactionEnvelopeView::Signed(signed_tx) => format!(
-                                    "*Signer*: `{}`\n*Receiver*: `{}`",
-                                    signed_tx.signer_id, signed_tx.receiver_id
-                                ),
-                                TransactionEnvelopeView::Unsigned(external_call) =>
-                                    format!("*External Call To*: `{}`", external_call.contract_id),
-                            },
-                            in_block = if let Ok(timestamp) = get_block_timestamp(BlockId::Hash(
-                                outcome.transaction_outcome.block_hash
-                            ))
-                            .await
-                            {
-                                format!(
-                                    "`{}` \\({}\\)",
-                                    outcome.transaction_outcome.block_hash,
-                                    markdown::escape(&timestamp.to_string())
-                                )
-                            } else {
-                                format!("`{}`", outcome.transaction_outcome.block_hash)
-                            },
-                            fees_burnt = markdown::escape(
-                                &format_near_amount(
-                                    outcome
-                                        .transaction_outcome
-                                        .outcome
-                                        .tokens_burnt
-                                        .saturating_add(
-                                            outcome
-                                                .receipts_outcome
-                                                .iter()
-                                                .map(|receipt| receipt.outcome.tokens_burnt)
-                                                .reduce(|a, b| a.saturating_add(b))
-                                                .unwrap_or_default()
-                                        )
-                                        .as_yoctonear(),
-                                    bot.xeon(),
-                                )
-                                .await
-                            ),
-                            actions = match &outcome.transaction {
-                                TransactionEnvelopeView::Signed(signed_tx) => {
-                                    let mut result = Vec::new();
-                                    for action in &signed_tx.actions {
-                                        result.push(format!(
-                                            "\\- {}",
-                                            format_action(action, bot).await
-                                        ));
-                                    }
-                                    result.join("\n")
-                                }
-                                TransactionEnvelopeView::Unsigned(external_call) => format!(
-                                    "\\- External call with {} bytes payload",
-                                    external_call.payload.len()
-                                ),
-                            },
-                        ))
-                        .parse_mode(ParseMode::MarkdownV2)
-                        .link_preview_options(LinkPreviewOptions {
-                            is_disabled: true,
-                            url: None,
-                            prefer_small_media: false,
-                            prefer_large_media: false,
-                            show_above_text: false,
-                        }),
+                    tx_links = format_tx_explorer_links(tx_hash),
+                    participants = match &tx.transaction {
+                        TransactionEnvelopeView::Signed(signed_tx) => format!(
+                            "*Signer*: `{}`\n*Receiver*: `{}`",
+                            signed_tx.signer_id, signed_tx.receiver_id
+                        ),
+                        TransactionEnvelopeView::Unsigned(external_call) =>
+                            format!("*External Call To*: `{}`", external_call.contract_id),
+                    },
+                    block_hash = tx.execution_outcome.block_hash,
+                    date_time = format_date_time(tx.execution_outcome.block_timestamp),
+                    fees_burnt = markdown::escape(
+                        &format_near_amount(
+                            tx.receipts
+                                .iter()
+                                .map(|receipt| &receipt.execution_outcome)
+                                .chain([&tx.execution_outcome])
+                                .map(|outcome| outcome.outcome.tokens_burnt.as_yoctonear())
+                                .sum(),
+                            bot.xeon(),
+                        )
+                        .await
                     ),
-                ))]
-            } else {
-                vec![InlineQueryResult::Article(InlineQueryResultArticle::new(
-                    random_id(),
-                    "Transaction (incomplete)",
-                    InputMessageContent::Text(
-                        InputMessageContentText::new(format!(
-                            "
-*Transaction*: `{tx_hash}`
-*Status*: {status}
-
-Tx: {tx_links}
-                        ",
-                            tx_links = format_tx_explorer_links(tx_hash),
-                            status = match tx.final_execution_status {
-                                TxExecutionStatus::None => "⏳ Pending",
-                                TxExecutionStatus::Included => "⏳ Included in block",
-                                TxExecutionStatus::ExecutedOptimistic => "⏳ Executed (optimistic)",
-                                TxExecutionStatus::IncludedFinal =>
-                                    "⏳ Included in finalized block",
-                                TxExecutionStatus::Executed => "⏳ Executed",
-                                TxExecutionStatus::Final => "✅ Finalized",
+                    actions = match &tx.transaction {
+                        TransactionEnvelopeView::Signed(signed_tx) => {
+                            let mut result = Vec::new();
+                            for action in &signed_tx.actions {
+                                result.push(format!("\\- {}", format_action(action, bot).await));
                             }
-                        ))
-                        .parse_mode(ParseMode::MarkdownV2)
-                        .link_preview_options(LinkPreviewOptions {
-                            is_disabled: true,
-                            url: None,
-                            prefer_small_media: false,
-                            prefer_large_media: false,
-                            show_above_text: false,
-                        }),
-                    ),
-                ))]
-            }
-        } else {
-            vec![]
-        }
+                            result.join("\n")
+                        }
+                        TransactionEnvelopeView::Unsigned(external_call) => format!(
+                            "\\- External call with {} bytes payload",
+                            external_call.payload.len()
+                        ),
+                    },
+                ))
+                .parse_mode(ParseMode::MarkdownV2)
+                .link_preview_options(LinkPreviewOptions {
+                    is_disabled: true,
+                    url: None,
+                    prefer_small_media: false,
+                    prefer_large_media: false,
+                    show_above_text: false,
+                }),
+            ),
+        ))
     }
 
     async fn try_get_receipt(

@@ -1,8 +1,6 @@
 use crate::near_utils::{FtBalance, dec_format};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use cached::proc_macro::cached;
-use chrono::{DateTime, Utc};
-use near_jsonrpc_primitives::types::blocks::RpcBlockResponse;
 use near_primitives::account::id::{AccountIdRef, AccountType};
 use near_primitives::types::BlockId;
 use near_primitives::{
@@ -18,13 +16,6 @@ pub const RPC_URLS: &[&str] = &[
     "https://rpc.shitzuapes.xyz",
     "https://free.rpc.fastnear.com",
 ];
-lazy_static::lazy_static! {
-    pub static ref ARCHIVE_RPC_URL: String = if let Ok(url) = std::env::var("ARCHIVE_RPC_URL") {
-        url
-    } else {
-        "https://archival-rpc.mainnet.near.org".to_string()
-    };
-}
 
 macro_rules! try_rpc {
     (|$rpc_url: ident| $body: block) => {{
@@ -76,17 +67,6 @@ pub async fn rpc<I: Serialize, O: DeserializeOwned>(data: I) -> Result<O, anyhow
             }
         }
     })
-}
-
-pub async fn archive_rpc<I: Serialize, O: DeserializeOwned>(data: I) -> Result<O, anyhow::Error> {
-    Ok(get_reqwest_client()
-        .post(ARCHIVE_RPC_URL.as_str())
-        .json(&data)
-        .send()
-        .await?
-        .json::<RpcResponse<O>>()
-        .await?
-        .result)
 }
 
 #[derive(Deserialize, Debug)]
@@ -269,114 +249,6 @@ pub async fn view_not_cached<I: Serialize, O: DeserializeOwned>(
     Ok(serde_json::from_value(res?)?)
 }
 
-async fn _internal_historical_view(
-    contract_id: &str,
-    method_name: &str,
-    args: &str,
-    block_height: BlockHeight,
-) -> Result<serde_json::Value, anyhow::Error> {
-    let response = archive_rpc::<_, RpcResponseCallFunctionView>(serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": "dontcare",
-        "method": "query",
-        "params": {
-            "request_type": "call_function",
-            "block_id": block_height,
-            "account_id": contract_id,
-            "method_name": method_name,
-            "args_base64": BASE64_STANDARD.encode(args.as_bytes()),
-        }
-    }))
-    .await?
-    .result;
-    Ok(serde_json::from_str(&response)?)
-}
-
-#[cached(time = 30, result = true, size = 1000)]
-async fn _internal_historical_view_cached_30s(
-    contract_id: String,
-    method_name: String,
-    args: String,
-    block_height: BlockHeight,
-) -> Result<serde_json::Value, anyhow::Error> {
-    _internal_historical_view(&contract_id, &method_name, &args, block_height).await
-}
-
-#[cached(time = 300, result = true, size = 1000)]
-async fn _internal_historical_view_cached_5m(
-    contract_id: String,
-    method_name: String,
-    args: String,
-    block_height: BlockHeight,
-) -> Result<serde_json::Value, anyhow::Error> {
-    _internal_historical_view(&contract_id, &method_name, &args, block_height).await
-}
-
-#[cached(time = 3600, result = true, size = 1000)]
-async fn _internal_historical_view_cached_1h(
-    contract_id: String,
-    method_name: String,
-    args: String,
-    block_height: BlockHeight,
-) -> Result<serde_json::Value, anyhow::Error> {
-    _internal_historical_view(&contract_id, &method_name, &args, block_height).await
-}
-
-pub async fn historical_view_cached_30s<I: Serialize, O: DeserializeOwned>(
-    contract_id: impl AsRef<str>,
-    method_name: impl AsRef<str>,
-    args: I,
-    block_height: BlockHeight,
-) -> Result<O, anyhow::Error> {
-    let contract_id = contract_id.as_ref().to_string();
-    let method_name = method_name.as_ref().to_string();
-    let args = serde_json::to_string(&args)?;
-    let res =
-        _internal_historical_view_cached_30s(contract_id, method_name, args, block_height).await;
-    Ok(serde_json::from_value(res?)?)
-}
-
-pub async fn historical_view_cached_5m<I: Serialize, O: DeserializeOwned>(
-    contract_id: impl AsRef<str>,
-    method_name: impl AsRef<str>,
-    args: I,
-    block_height: BlockHeight,
-) -> Result<O, anyhow::Error> {
-    let contract_id = contract_id.as_ref().to_string();
-    let method_name = method_name.as_ref().to_string();
-    let args = serde_json::to_string(&args)?;
-    let res =
-        _internal_historical_view_cached_5m(contract_id, method_name, args, block_height).await;
-    Ok(serde_json::from_value(res?)?)
-}
-
-pub async fn historical_view_cached_1h<I: Serialize, O: DeserializeOwned>(
-    contract_id: impl AsRef<str>,
-    method_name: impl AsRef<str>,
-    args: I,
-    block_height: BlockHeight,
-) -> Result<O, anyhow::Error> {
-    let contract_id = contract_id.as_ref().to_string();
-    let method_name = method_name.as_ref().to_string();
-    let args = serde_json::to_string(&args)?;
-    let res =
-        _internal_historical_view_cached_1h(contract_id, method_name, args, block_height).await;
-    Ok(serde_json::from_value(res?)?)
-}
-
-pub async fn historical_view_not_cached<I: Serialize, O: DeserializeOwned>(
-    contract_id: impl AsRef<str>,
-    method_name: impl AsRef<str>,
-    args: I,
-    block_height: BlockHeight,
-) -> Result<O, anyhow::Error> {
-    let contract_id = contract_id.as_ref().to_string();
-    let method_name = method_name.as_ref().to_string();
-    let args = serde_json::to_string(&args)?;
-    let res = _internal_historical_view(&contract_id, &method_name, &args, block_height).await;
-    Ok(serde_json::from_value(res?)?)
-}
-
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct AccountInfo {
     #[serde(with = "dec_format")]
@@ -423,21 +295,25 @@ pub async fn view_account_cached_1h(account_id: AccountId) -> Result<AccountInfo
 
 #[cached(time = 99999999999, result = true, size = 1000)]
 pub async fn get_tx_by_receipt(receipt_id: CryptoHash) -> Result<CryptoHash, anyhow::Error> {
-    let res: RpcResponse<ViewReceiptRecordResponse> = archive_rpc(serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": "dontcare",
-        "method": "view_receipt_record",
-        "params": {
-            "receipt_id": receipt_id,
-        }
-    }))
-    .await?;
-    Ok(res.result.parent_transaction_hash)
-}
+    #[derive(Deserialize)]
+    struct Response {
+        receipt: Receipt,
+    }
 
-#[derive(Deserialize, Debug)]
-struct ViewReceiptRecordResponse {
-    parent_transaction_hash: CryptoHash,
+    #[derive(Deserialize)]
+    struct Receipt {
+        transaction_hash: CryptoHash,
+    }
+
+    let response = get_reqwest_client()
+        .post("https://tx.main.fastnear.com/v0/receipt")
+        .json(&serde_json::json!({ "receipt_id": receipt_id }))
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<Response>()
+        .await?;
+    Ok(response.receipt.transaction_hash)
 }
 
 pub async fn account_exists(account_id: &AccountId) -> bool {
@@ -446,38 +322,4 @@ pub async fn account_exists(account_id: &AccountId) -> bool {
     }
     let info = view_account_not_cached(account_id).await;
     info.is_ok()
-}
-
-pub async fn get_block_timestamp(block: BlockId) -> Result<DateTime<Utc>, anyhow::Error> {
-    _internal_get_block_timestamp(match block {
-        BlockId::Height(height) => PrivateBlockId::Height(height),
-        BlockId::Hash(hash) => PrivateBlockId::Hash(hash),
-    })
-    .await
-}
-
-#[cached(time = 99999999999, result = true, size = 1000)]
-async fn _internal_get_block_timestamp(
-    block: PrivateBlockId,
-) -> Result<DateTime<Utc>, anyhow::Error> {
-    let block: RpcResponse<RpcBlockResponse> = rpc(serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": "dontcare",
-        "method": "block",
-        "params": {
-            "block_id": block
-        }
-    }))
-    .await?;
-    Ok(DateTime::from_timestamp_nanos(
-        block.result.block_view.header.timestamp_nanosec as i64,
-    ))
-}
-
-/// The original `BlockId` type does not implement `Hash`, so can't be used in cached functions.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
-#[serde(untagged)]
-enum PrivateBlockId {
-    Height(BlockHeight),
-    Hash(CryptoHash),
 }

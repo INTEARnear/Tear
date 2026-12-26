@@ -26,6 +26,7 @@ use tearbot_common::utils::{
         CosmeticsPlace, badge_of_start_parameter, custom_emoji, get_referrer,
         get_series_and_badges, referrer_of_start_parameter,
     },
+    format_date_time,
     requests::get_reqwest_client,
     rpc::account_exists,
 };
@@ -2868,7 +2869,10 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
             }))
             .header(
                 "Cookie",
-                format!("session={}", connection_token(user_id, "")),
+                format!(
+                    "session={}",
+                    connection_token(user_id, "", Utc::now() + TimeDelta::hours(1))
+                ),
             )
             .send()
             .await?
@@ -2900,8 +2904,11 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
             .get(&context.user_id())
             .await
             .and_then(|c| c.x);
-        let mut message =
-            "Click the button below to connect your X and NEAR accounts\\. *Make sure to use a real browser and not Telegram's built\\-in browser\\.* If it opens in Telegram, copy the link from the button instead\\. The link works for an hour, don't share it with anyone\\.\n".to_string();
+        let link_expires_at = Utc::now() + TimeDelta::hours(1);
+        let mut message = format!(
+            "Click the button below to connect your X and NEAR accounts\\. *Make sure to use a real browser and not Telegram's built\\-in browser\\.* If it opens in Telegram, copy the link from the button instead\\. The link works until {}, don't share it with anyone\\.\n",
+            format_date_time(link_expires_at)
+        );
         if let Some(x_id) = x_id {
             if let Ok(x_username) = get_x_username(x_id.0).await {
                 message += &format!(
@@ -2949,7 +2956,11 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                 "Connect Accounts",
                 format!(
                     "https://connect.intea.rs/api/session?token={}",
-                    connection_token(context.user_id(), chat.first_name().unwrap_or_default())
+                    connection_token(
+                        context.user_id(),
+                        chat.first_name().unwrap_or_default(),
+                        link_expires_at
+                    )
                 )
                 .parse()
                 .unwrap(),
@@ -3207,9 +3218,9 @@ async fn ask_to_confirm_near_account(
     Ok(())
 }
 
-/// What connect.intea.rs takes to act for the user for the next hour, signed with `CONNECTION_KEY`
-fn connection_token(user_id: UserId, name: &str) -> String {
-    let expiration_timestamp = (Utc::now() + TimeDelta::hours(1)).timestamp();
+/// What connect.intea.rs takes to act for the user until `expires_at`, signed with `CONNECTION_KEY`
+fn connection_token(user_id: UserId, name: &str, expires_at: chrono::DateTime<Utc>) -> String {
+    let expiration_timestamp = expires_at.timestamp();
     let data = format!("connect,{user_id},{expiration_timestamp},{name}");
     let signature = std::env::var("CONNECTION_KEY")
         .unwrap()
