@@ -100,6 +100,14 @@ async fn get_admin_names(chat_id: ChatId, bot: &BotData) -> Result<Vec<String>, 
     Ok(admin_names)
 }
 
+/// Telegram gives the same user ID to everyone who posts as a channel
+pub fn get_sender_id(message: &Message, user_id: UserId) -> ChatId {
+    match &message.sender_chat {
+        Some(channel) => channel.id,
+        None => user_id.into(),
+    }
+}
+
 pub async fn get_message_rating(
     bot_id: UserId,
     message: Message,
@@ -113,7 +121,12 @@ pub async fn get_message_rating(
 
         if bot_config
             .mute_flood_data
-            .check_flood(chat_id, user.id, &message_text, message.id)
+            .check_flood(
+                chat_id,
+                get_sender_id(&message, user.id),
+                &message_text,
+                message.id,
+            )
             .await
             && config.mute_flood
         {
@@ -129,6 +142,12 @@ pub async fn get_message_rating(
     if config.mute_impersonators
         && let Some(user) = message.from.as_ref()
     {
+        let sender_name = message
+            .sender_chat
+            .as_ref()
+            .and_then(|channel| channel.title())
+            .map(str::to_string)
+            .unwrap_or_else(|| user.full_name());
         let mut admin_names = HashSet::new();
         for bot in xeon.bots() {
             if let Ok(names) = get_admin_names(chat_id, &bot).await {
@@ -137,12 +156,12 @@ pub async fn get_message_rating(
         }
         if admin_names.into_iter().any(|admin| {
             skeleton(admin.trim()).collect::<String>()
-                == skeleton(user.full_name().trim()).collect::<String>()
+                == skeleton(sender_name.trim()).collect::<String>()
                 || skeleton(admin.trim()).collect::<String>()
                     == skeleton(
-                        user.full_name()
+                        sender_name
                             .chars()
-                            .take(user.full_name().chars().count().saturating_sub(1))
+                            .take(sender_name.chars().count().saturating_sub(1))
                             .collect::<String>()
                             .trim(),
                     )
@@ -150,7 +169,7 @@ pub async fn get_message_rating(
         }) {
             return MessageRating::Ok {
                     judgement: ModerationJudgement::Suspicious,
-                    reasoning: format!("This message was sent by someone named {} (similar to name of one of the administrators), and the bot was configured to mute impersonators.", user.full_name()),
+                    reasoning: format!("This message was sent by someone named {} (similar to name of one of the administrators), and the bot was configured to mute impersonators.", sender_name),
                     message_text: "[This message was sent by an admin, and the bot was configured to mute impersonators]"
                         .to_string(),
                     image_jpeg: None,

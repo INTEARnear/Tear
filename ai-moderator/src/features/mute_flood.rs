@@ -78,11 +78,11 @@ impl MuteFloodData {
     pub async fn check_flood(
         &self,
         chat_id: ChatId,
-        user_id: UserId,
+        sender_id: ChatId,
         message_text: &str,
         message_id: MessageId,
     ) -> bool {
-        let chat_user = ChatUser { chat_id, user_id };
+        let chat_user = ChatUser { chat_id, sender_id };
 
         // Check token bucket (1 token per second, 3 capacity)
         {
@@ -91,7 +91,7 @@ impl MuteFloodData {
                 .entry(chat_user)
                 .or_insert_with(|| TokenBucket::new(3.0, 1.0));
             if !bucket.try_consume() {
-                log::info!("User {user_id} in chat {chat_id} exceeded token bucket rate limit");
+                log::info!("User {sender_id} in chat {chat_id} exceeded token bucket rate limit");
                 return true;
             }
         }
@@ -131,7 +131,7 @@ impl MuteFloodData {
                 .count();
             if same_message_count >= 3 {
                 log::info!(
-                    "User {user_id} sent same message {same_message_count} times in last 5 messages (within 20 min) in chat {chat_id}"
+                    "User {sender_id} sent same message {same_message_count} times in last 5 messages (within 20 min) in chat {chat_id}"
                 );
                 return true;
             }
@@ -150,7 +150,10 @@ impl MuteFloodData {
     }
 
     pub async fn get_user_message_ids(&self, chat_id: ChatId, user_id: UserId) -> Vec<MessageId> {
-        let chat_user = ChatUser { chat_id, user_id };
+        let chat_user = ChatUser {
+            chat_id,
+            sender_id: user_id.into(),
+        };
         let user_messages = self.user_messages.read().await;
         if let Some(messages) = user_messages.get(&chat_user) {
             messages.iter().map(|msg| msg.message_id).collect()

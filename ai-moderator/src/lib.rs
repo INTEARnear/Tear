@@ -1114,7 +1114,9 @@ impl Default for AiModeratorChatConfig {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct ChatUser {
     pub chat_id: ChatId,
-    pub user_id: UserId,
+    /// A user, or the channel that they post as
+    #[serde(rename = "user_id")]
+    pub sender_id: ChatId,
 }
 
 impl AiModeratorBotConfig {
@@ -1137,8 +1139,8 @@ impl AiModeratorBotConfig {
         })
     }
 
-    async fn get_and_increment_messages_sent(&self, chat_id: ChatId, user_id: UserId) -> usize {
-        let chat_user = ChatUser { chat_id, user_id };
+    async fn get_and_increment_messages_sent(&self, chat_id: ChatId, sender_id: ChatId) -> usize {
+        let chat_user = ChatUser { chat_id, sender_id };
         let messages_sent = self.messages_sent.get(&chat_user).await.unwrap_or_default();
         if let Err(err) = self
             .messages_sent
@@ -1223,7 +1225,7 @@ impl AiModeratorModule {
             }
 
             if bot_config
-                .get_and_increment_messages_sent(chat_id, user_id)
+                .get_and_increment_messages_sent(chat_id, utils::get_sender_id(&message, user_id))
                 .await
                 >= chat_config.first_messages
             {
@@ -1329,11 +1331,7 @@ impl AiModeratorModule {
                     return Ok(());
                 };
                 let sender_link = mention_sender(&message);
-                let sender_id = if let Some(chat) = message.sender_chat.as_ref() {
-                    chat.id
-                } else {
-                    ChatId(user.id.0 as i64)
-                };
+                let sender_id = utils::get_sender_id(&message, user.id);
 
                 let (attachment, note) = if let Some(photo) = message.photo() {
                     (
