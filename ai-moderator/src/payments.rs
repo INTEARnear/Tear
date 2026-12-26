@@ -81,11 +81,14 @@ pub async fn open_billing(
 
     let tier_cost = format!("${required}/month");
 
-    let next_charge = if let Some(last) = chat_credits.last_charged {
-        let next = last + chrono::Duration::days(30);
-        format!("{}", next.format("%Y\\-%m\\-%d"))
+    let next_charge_date = chat_credits
+        .last_charged
+        .map(|last_charged| last_charged + chrono::Duration::days(30))
+        .filter(|date| *date > Utc::now());
+    let next_charge = if let Some(date) = next_charge_date {
+        format!("{}", date.format("%Y\\-%m\\-%d"))
     } else if required > 0 {
-        "Now \\(first charge pending\\)".to_string()
+        "Now \\(charge pending\\)".to_string()
     } else {
         "N/A \\(free tier\\)".to_string()
     };
@@ -447,7 +450,7 @@ pub async fn run_billing_cycle(
             continue;
         };
 
-        for (chat_id, mut chat_config) in entries {
+        for (chat_id, chat_config) in entries {
             if !chat_config.enabled {
                 continue;
             }
@@ -461,27 +464,42 @@ pub async fn run_billing_cycle(
             };
 
             let required = get_required_credits(member_count);
-            let mut chat_credits = bot_config.credits.get(&chat_id).await.unwrap_or_default();
+            let chat_credits = bot_config.credits.get(&chat_id).await.unwrap_or_default();
 
             if required == 0 {
                 if chat_config.suspended_for_billing {
-                    chat_config.suspended_for_billing = false;
-                    let _ = bot_config
-                        .chat_configs
-                        .insert_or_update(chat_id, chat_config)
-                        .await;
+                    set_suspended_for_billing(bot_config, chat_id, false).await;
                 }
                 continue;
             }
 
-            let should_charge = match chat_credits.last_charged {
+            let is_charge_due = match chat_credits.last_charged {
                 Some(last) => Utc::now() - last >= chrono::Duration::days(30),
                 None => true,
             };
 
-            if should_charge {
-                chat_credits.balance = chat_credits.balance.saturating_sub(required);
-                chat_credits.last_charged = Some(Utc::now());
+            let can_pay = chat_credits.balance >= required;
+
+            if is_charge_due && can_pay {
+                let balance = match bot_config
+                    .credits
+                    .edit(
+                        chat_id,
+                        |chat_credits| {
+                            chat_credits.balance -= required;
+                            chat_credits.last_charged = Some(Utc::now());
+                            chat_credits.balance
+                        },
+                        None,
+                    )
+                    .await
+                {
+                    Ok(balance) => balance,
+                    Err(e) => {
+                        log::error!("Failed to update credits for {chat_id}: {e:?}");
+                        continue;
+                    }
+                };
 
                 log::info!(
                     "Charged {required} credits from chat *{chat_name}* ({member_count} members). Balance: {balance}",
@@ -492,27 +510,13 @@ pub async fn run_billing_cycle(
                             .flatten()
                             .unwrap_or(DM_CHAT.to_string())
                     ),
-                    balance = chat_credits.balance,
                 );
-
-                if let Err(e) = bot_config
-                    .credits
-                    .insert_or_update(chat_id, chat_credits.clone())
-                    .await
-                {
-                    log::error!("Failed to update credits for {chat_id}: {e:?}");
-                    continue;
-                }
             }
 
-            let needs_suspension = chat_credits.balance < required;
+            let needs_suspension = is_charge_due && !can_pay;
 
             if needs_suspension && !chat_config.suspended_for_billing {
-                chat_config.suspended_for_billing = true;
-                let _ = bot_config
-                    .chat_configs
-                    .insert_or_update(chat_id, chat_config.clone())
-                    .await;
+                set_suspended_for_billing(bot_config, chat_id, true).await;
 
                 let moderator_chat = chat_config.moderator_chat.unwrap_or(chat_id);
                 let message = format!(
@@ -530,12 +534,26 @@ Please top up credits via the bot or DM @slimytentacles if you're having problem
                     .send_text_message(moderator_chat.into(), message, reply_markup)
                     .await;
             } else if !needs_suspension && chat_config.suspended_for_billing {
-                chat_config.suspended_for_billing = false;
-                let _ = bot_config
-                    .chat_configs
-                    .insert_or_update(chat_id, chat_config)
-                    .await;
+                set_suspended_for_billing(bot_config, chat_id, false).await;
             }
         }
+    }
+}
+
+async fn set_suspended_for_billing(
+    bot_config: &AiModeratorBotConfig,
+    chat_id: ChatId,
+    suspended: bool,
+) {
+    if let Err(e) = bot_config
+        .chat_configs
+        .edit(
+            chat_id,
+            |chat_config| chat_config.suspended_for_billing = suspended,
+            None,
+        )
+        .await
+    {
+        log::error!("Failed to update billing suspension of {chat_id}: {e:?}");
     }
 }
