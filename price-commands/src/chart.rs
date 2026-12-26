@@ -8,7 +8,7 @@ use imageproc::{
     pixelops::interpolate,
     rect::Rect,
 };
-use tearbot_common::utils::tokens::{format_number, format_usd_amount};
+use tearbot_common::utils::tokens::{format_number, format_price};
 
 pub struct Candle {
     pub opened_at: DateTime<Utc>,
@@ -17,6 +17,12 @@ pub struct Candle {
     pub low: f64,
     pub close: f64,
     pub volume: f64,
+}
+
+#[derive(Clone, Copy)]
+pub enum QuoteCurrency {
+    Usd,
+    Near,
 }
 
 const WIDTH: u32 = 1280;
@@ -45,7 +51,11 @@ const DIM_RED: Rgb<u8> = Rgb([98, 36, 49]);
 
 /// Draws a candlestick chart as a PNG. `candles` are sorted from the oldest, there has to be at
 /// least one, and all prices have to be positive.
-pub fn draw_chart(symbol: &str, candles: &[Candle]) -> Vec<u8> {
+pub fn draw_chart(symbol: &str, quote: QuoteCurrency, candles: &[Candle]) -> Vec<u8> {
+    let (quote_symbol, price_prefix) = match quote {
+        QuoteCurrency::Usd => ("USD", "$"),
+        QuoteCurrency::Near => ("NEAR", ""),
+    };
     let bold = FontRef::try_from_slice(include_bytes!("../assets/Roboto-Bold.ttf")).unwrap();
     let light = FontRef::try_from_slice(include_bytes!("../assets/Roboto-Light.ttf")).unwrap();
     let mut image = RgbImage::from_pixel(WIDTH, HEIGHT, BACKGROUND);
@@ -79,10 +89,12 @@ pub fn draw_chart(symbol: &str, candles: &[Candle]) -> Vec<u8> {
         .take_while(|price| *price < top_price)
         .collect::<Vec<_>>();
     let grid_decimals = -price_step.log10().floor().clamp(-20.0, 0.0) as usize;
-    let last_price = format_usd_amount(last.close);
+    let format_grid_price =
+        |price: f64| format!("{price_prefix}{}", format_number(price, grid_decimals));
+    let last_price = format!("{price_prefix}{}", format_price(last.close));
     let price_labels_width = grid_prices
         .iter()
-        .map(|price| text_size(FONT_SIZE, &light, &format_number(*price, grid_decimals)).0)
+        .map(|price| text_size(FONT_SIZE, &light, &format_grid_price(*price)).0)
         .chain([text_size(FONT_SIZE, &bold, &last_price).0])
         .max()
         .unwrap() as i32;
@@ -94,7 +106,7 @@ pub fn draw_chart(symbol: &str, candles: &[Candle]) -> Vec<u8> {
         let y = price_to_y(price);
         fill(&mut image, 0, y, plot_right, 1, GRID);
         if (y - last_price_y).abs() > label_height {
-            let label = format_number(price, grid_decimals);
+            let label = format_grid_price(price);
             draw_price_label(&mut image, plot_right, y, TEXT, &light, &label);
         }
     }
@@ -178,7 +190,7 @@ pub fn draw_chart(symbol: &str, candles: &[Candle]) -> Vec<u8> {
     );
 
     let symbol = symbol.chars().take(MAX_SYMBOL_LENGTH).collect::<String>();
-    let title = format!("{symbol}/USD");
+    let title = format!("{symbol}/{quote_symbol}");
     let title_y = 22;
     draw_text_mut(
         &mut image,

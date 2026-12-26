@@ -574,6 +574,10 @@ pub enum TgCommand {
     #[cfg(feature = "price-commands-module")]
     PriceCommandsDMChartCommandToken(AccountId),
     #[cfg(feature = "price-commands-module")]
+    PriceCommandsDMChartNearCommand,
+    #[cfg(feature = "price-commands-module")]
+    PriceCommandsDMChartNearCommandToken(AccountId),
+    #[cfg(feature = "price-commands-module")]
     PriceCommandsEnableCaCommand(NotificationDestination),
     #[cfg(feature = "price-commands-module")]
     PriceCommandsDisableCaCommand(NotificationDestination),
@@ -1599,6 +1603,8 @@ pub enum MessageCommand {
     PriceCommandsDMPriceCommand,
     #[cfg(feature = "price-commands-module")]
     PriceCommandsDMChartCommand,
+    #[cfg(feature = "price-commands-module")]
+    PriceCommandsDMChartNearCommand,
     #[cfg(feature = "trading-bot-module")]
     TradingBotBuyAskForToken {
         selected_account_id: Option<AccountId>,

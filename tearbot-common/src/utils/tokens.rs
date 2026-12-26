@@ -250,10 +250,15 @@ pub fn format_number(num: f64, precision: usize) -> String {
         result.push_str(parts[1]);
     }
 
-    format!("${result}")
+    result
 }
 
 pub fn format_usd_amount(amount: f64) -> String {
+    format!("${}", format_price(amount))
+}
+
+/// Without the currency
+pub fn format_price(amount: f64) -> String {
     format_number(
         amount,
         (3 - amount.log10().clamp(-20.0, 3.0) as isize) as usize,

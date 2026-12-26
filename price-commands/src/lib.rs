@@ -11,7 +11,9 @@ use tearbot_common::tgbot::Attachment;
 use tearbot_common::utils::apis::search_token;
 use tearbot_common::utils::intear_api::INTEAR_API_URL;
 use tearbot_common::utils::requests::get_reqwest_client;
-use tearbot_common::utils::tokens::{format_price_change, format_usd_amount, get_ft_metadata};
+use tearbot_common::utils::tokens::{
+    format_price, format_price_change, format_usd_amount, get_ft_metadata,
+};
 use tearbot_common::{
     mongodb::Database,
     near_primitives::types::AccountId,
@@ -32,7 +34,7 @@ use tearbot_common::{
     xeon::{TokenScore, XeonBotModule, XeonState},
 };
 
-use crate::chart::{Candle, draw_chart};
+use crate::chart::{Candle, QuoteCurrency, draw_chart};
 
 mod chart;
 
@@ -124,7 +126,12 @@ impl XeonBotModule for PriceCommandsModule {
                 .await?;
             return Ok(());
         }
-        if text == "/chart" {
+        let chart_quote = match text {
+            "/chart" => Some(QuoteCurrency::Usd),
+            "/chartnear" => Some(QuoteCurrency::Near),
+            _ => None,
+        };
+        if let Some(quote) = chart_quote {
             if chat_id.is_user() {
                 self.handle_callback(
                     TgCallbackContext::new(
@@ -132,8 +139,14 @@ impl XeonBotModule for PriceCommandsModule {
                         user_id,
                         chat_id,
                         None,
-                        &bot.to_callback_data(&TgCommand::PriceCommandsDMChartCommand, user_id)
-                            .await,
+                        &bot.to_callback_data(
+                            &match quote {
+                                QuoteCurrency::Usd => TgCommand::PriceCommandsDMChartCommand,
+                                QuoteCurrency::Near => TgCommand::PriceCommandsDMChartNearCommand,
+                            },
+                            user_id,
+                        )
+                        .await,
                     ),
                     &mut None,
                 )
@@ -164,7 +177,7 @@ impl XeonBotModule for PriceCommandsModule {
             let defer_message = bot
                 .send_text_message(chat_id.into(), message, reply_markup)
                 .await?;
-            let (message, attachment) = get_chart(token, bot).await;
+            let (message, attachment) = get_chart(token, quote, bot).await;
             let buttons = Vec::<Vec<_>>::new();
             let reply_markup = InlineKeyboardMarkup::new(buttons);
             bot.bot().delete_message(chat_id, defer_message.id).await?;
@@ -371,7 +384,8 @@ impl XeonBotModule for PriceCommandsModule {
                 bot.send_text_message(chat_id.into(), message, reply_markup)
                     .await?;
             }
-            MessageCommand::PriceCommandsDMChartCommand => {
+            MessageCommand::PriceCommandsDMChartCommand
+            | MessageCommand::PriceCommandsDMChartNearCommand => {
                 if !chat_id.is_user() {
                     return Ok(());
                 }
@@ -410,7 +424,14 @@ impl XeonBotModule for PriceCommandsModule {
                             }
                         ),
                         bot.to_callback_data(
-                            &TgCommand::PriceCommandsDMChartCommandToken(token.account_id),
+                            &match command {
+                                MessageCommand::PriceCommandsDMChartNearCommand => {
+                                    TgCommand::PriceCommandsDMChartNearCommandToken(
+                                        token.account_id,
+                                    )
+                                }
+                                _ => TgCommand::PriceCommandsDMChartCommandToken(token.account_id),
+                            },
                             user_id,
                         )
                         .await,
@@ -884,45 +905,17 @@ impl XeonBotModule for PriceCommandsModule {
                     .await?;
             }
             TgCommand::PriceCommandsDMChartCommand => {
-                if !context.chat_id().is_user() {
-                    return Ok(());
-                }
-                context
-                    .bot()
-                    .set_message_command(
-                        context.user_id(),
-                        MessageCommand::PriceCommandsDMChartCommand,
-                    )
-                    .await?;
-                let message = "Enter the token you want to get the price chart for".to_string();
-                let buttons = vec![vec![InlineKeyboardButton::callback(
-                    "⬅️ Cancel",
-                    context.to_callback_data(&TgCommand::OpenMainMenu).await,
-                )]];
-                let reply_markup = InlineKeyboardMarkup::new(buttons);
-                context
-                    .bot()
-                    .send_text_message(context.chat_id(), message, reply_markup)
+                ask_for_chart_token(context, MessageCommand::PriceCommandsDMChartCommand).await?;
+            }
+            TgCommand::PriceCommandsDMChartNearCommand => {
+                ask_for_chart_token(context, MessageCommand::PriceCommandsDMChartNearCommand)
                     .await?;
             }
             TgCommand::PriceCommandsDMChartCommandToken(token) => {
-                if !context.chat_id().is_user() {
-                    return Ok(());
-                }
-                context
-                    .bot()
-                    .remove_message_command(&context.user_id())
-                    .await?;
-                let message = "Please wait \\.\\.\\.";
-                let reply_markup = InlineKeyboardMarkup::new(Vec::<Vec<_>>::new());
-                context.edit_or_send(message, reply_markup).await?;
-                let (message, attachment) = get_chart(token, context.bot()).await;
-                let buttons = Vec::<Vec<_>>::new();
-                let reply_markup = InlineKeyboardMarkup::new(buttons);
-                context
-                    .bot()
-                    .send(context.chat_id(), message, reply_markup, attachment)
-                    .await?;
+                send_chart(context, token, QuoteCurrency::Usd).await?;
+            }
+            TgCommand::PriceCommandsDMChartNearCommandToken(token) => {
+                send_chart(context, token, QuoteCurrency::Near).await?;
             }
             _ => {}
         }
@@ -1049,7 +1042,53 @@ async fn get_price_message(token: AccountId, xeon: &XeonState) -> String {
     )
 }
 
-async fn get_candles(token: &AccountId) -> Result<Vec<Candle>, anyhow::Error> {
+async fn ask_for_chart_token(
+    context: TgCallbackContext<'_>,
+    message_command: MessageCommand,
+) -> Result<(), anyhow::Error> {
+    context
+        .bot()
+        .set_message_command(context.user_id(), message_command)
+        .await?;
+    let message = "Enter the token you want to get the price chart for".to_string();
+    let buttons = vec![vec![InlineKeyboardButton::callback(
+        "⬅️ Cancel",
+        context.to_callback_data(&TgCommand::OpenMainMenu).await,
+    )]];
+    let reply_markup = InlineKeyboardMarkup::new(buttons);
+    context
+        .bot()
+        .send_text_message(context.chat_id(), message, reply_markup)
+        .await?;
+    Ok(())
+}
+
+async fn send_chart(
+    mut context: TgCallbackContext<'_>,
+    token: AccountId,
+    quote: QuoteCurrency,
+) -> Result<(), anyhow::Error> {
+    context
+        .bot()
+        .remove_message_command(&context.user_id())
+        .await?;
+    let message = "Please wait \\.\\.\\.";
+    let reply_markup = InlineKeyboardMarkup::new(Vec::<Vec<_>>::new());
+    context.edit_or_send(message, reply_markup).await?;
+    let (message, attachment) = get_chart(token, quote, context.bot()).await;
+    let buttons = Vec::<Vec<_>>::new();
+    let reply_markup = InlineKeyboardMarkup::new(buttons);
+    context
+        .bot()
+        .send(context.chat_id(), message, reply_markup, attachment)
+        .await?;
+    Ok(())
+}
+
+async fn get_candles(
+    token: &AccountId,
+    quote: QuoteCurrency,
+) -> Result<Vec<Candle>, anyhow::Error> {
     #[derive(Debug, Deserialize)]
     struct Response {
         tokens: HashMap<AccountId, TokenCandles>,
@@ -1058,7 +1097,8 @@ async fn get_candles(token: &AccountId) -> Result<Vec<Candle>, anyhow::Error> {
     #[derive(Debug, Deserialize)]
     struct TokenCandles {
         time: Vec<i64>,
-        usd: Prices,
+        #[serde(alias = "usd", alias = "near")]
+        prices: Prices,
     }
 
     #[derive(Debug, Deserialize)]
@@ -1070,9 +1110,13 @@ async fn get_candles(token: &AccountId) -> Result<Vec<Candle>, anyhow::Error> {
         volume: Vec<f64>,
     }
 
+    let quote = match quote {
+        QuoteCurrency::Usd => "usd",
+        QuoteCurrency::Near => "near",
+    };
     let mut response = get_reqwest_client()
         .get(format!(
-            "{INTEAR_API_URL}/candles?tokens={token}&resolution=15&count_back={CHART_CANDLES}"
+            "{INTEAR_API_URL}/candles?tokens={token}&resolution=15&count_back={CHART_CANDLES}&quote={quote}"
         ))
         .timeout(Duration::from_secs(30))
         .send()
@@ -1080,11 +1124,21 @@ async fn get_candles(token: &AccountId) -> Result<Vec<Candle>, anyhow::Error> {
         .error_for_status()?
         .json::<Response>()
         .await?;
-    let TokenCandles { time, usd } = response
+    let TokenCandles {
+        time,
+        prices:
+            Prices {
+                open,
+                high,
+                low,
+                close,
+                volume,
+            },
+    } = response
         .tokens
         .remove(token)
         .ok_or_else(|| anyhow::anyhow!("Token {token} doesn't exist"))?;
-    let candles = izip!(time, usd.open, usd.high, usd.low, usd.close, usd.volume)
+    let candles = izip!(time, open, high, low, close, volume)
         .map(|(time, open, high, low, close, volume)| {
             Ok(Candle {
                 opened_at: DateTime::from_timestamp_millis(time)
@@ -1102,8 +1156,8 @@ async fn get_candles(token: &AccountId) -> Result<Vec<Candle>, anyhow::Error> {
     Ok(candles)
 }
 
-async fn get_chart(token: AccountId, bot: &BotData) -> (String, Attachment) {
-    let candles = match get_candles(&token).await {
+async fn get_chart(token: AccountId, quote: QuoteCurrency, bot: &BotData) -> (String, Attachment) {
+    let candles = match get_candles(&token, quote).await {
         Ok(candles) => candles,
         Err(err) => {
             log::error!("Failed to get candles of {token}: {err:?}");
@@ -1114,13 +1168,20 @@ async fn get_chart(token: AccountId, bot: &BotData) -> (String, Attachment) {
         .await
         .map(|metadata| metadata.symbol)
         .unwrap_or("Error".to_string());
+    let price = match quote {
+        QuoteCurrency::Usd => format_usd_amount(bot.xeon().get_price(&token).await),
+        QuoteCurrency::Near => {
+            let last_candle = candles.last().expect("get_candles returns at least one");
+            format!("{} NEAR", format_price(last_candle.close))
+        }
+    };
     let message = format!(
         "*{token_name}* price chart\n\nCurrent price: *{price}*",
         token_name = markdown::escape(&symbol),
-        price = markdown::escape(&format_usd_amount(bot.xeon().get_price(&token).await)),
+        price = markdown::escape(&price),
     );
     (
         message,
-        Attachment::PhotoBytes(draw_chart(&symbol, &candles)),
+        Attachment::PhotoBytes(draw_chart(&symbol, quote, &candles)),
     )
 }
