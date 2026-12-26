@@ -30,7 +30,13 @@ impl Display for TransferError {
     }
 }
 
-impl std::error::Error for TransferError {}
+impl std::error::Error for TransferError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::NotSent(err) | Self::Unknown(err) => Some(err.as_ref()),
+        }
+    }
+}
 
 impl From<TransactionResultError> for TransferError {
     fn from(err: TransactionResultError) -> Self {

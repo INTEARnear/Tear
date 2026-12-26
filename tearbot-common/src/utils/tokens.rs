@@ -15,7 +15,7 @@ use crate::{
 
 use super::{
     requests::get_cached_30s,
-    rpc::{view_cached_7d, view_cached_30s},
+    rpc::{view_cached_7d, view_cached_30s, view_not_cached},
 };
 
 pub const NEAR_DECIMALS: TokenDecimals = TokenDecimals::new(24).unwrap();
@@ -331,7 +331,6 @@ pub struct MemeCookingInfo {
     pub end_timestamp_ms: u64,
     pub name: String,
     pub symbol: String,
-    pub icon: String,
     pub decimals: TokenDecimals,
     #[serde(with = "dec_format")]
     pub total_supply: FtBalance,
@@ -340,7 +339,7 @@ pub struct MemeCookingInfo {
     pub deposit_token_id: AccountId,
     #[serde(with = "dec_format")]
     pub soft_cap: FtBalance,
-    #[serde(with = "dec_format")]
+    #[serde(with = "dec_format", default)]
     pub hard_cap: Option<FtBalance>,
     pub team_allocation: Option<TeamAllocation>,
     #[serde(with = "dec_format")]
@@ -385,14 +384,13 @@ struct MemeCookingApiMeme {
     #[serde(with = "dec_format")]
     soft_cap: FtBalance,
     #[serde(with = "dec_format")]
-    hard_cap: FtBalance,
+    hard_cap: Option<FtBalance>,
     #[serde(with = "dec_format")]
     team_allocation: Option<FtBalance>,
     vesting_duration_ms: Option<u64>,
     cliff_duration_ms: Option<u64>,
     #[serde(with = "dec_format")]
     total_withdraw_fees: FtBalance,
-    image: String,
 }
 
 impl From<MemeCookingApiMeme> for MemeCookingInfo {
@@ -419,14 +417,13 @@ impl From<MemeCookingApiMeme> for MemeCookingInfo {
             end_timestamp_ms: api_meme.end_timestamp_ms,
             name: api_meme.name,
             symbol: api_meme.symbol,
-            icon: api_meme.image,
             decimals: api_meme.decimals,
             total_supply: api_meme.total_supply,
             reference: api_meme.reference,
             reference_hash: api_meme.reference_hash,
             deposit_token_id: api_meme.deposit_token_id,
             soft_cap: api_meme.soft_cap,
-            hard_cap: Some(api_meme.hard_cap),
+            hard_cap: api_meme.hard_cap,
             team_allocation,
             total_withdrawal_fees: api_meme.total_withdraw_fees,
             pool_amount: 0,              // Not possible to get from API
@@ -452,13 +449,17 @@ pub async fn get_memecooking_prelaunch_info(
         &MemeCokingRequest { meme_id },
     )
     .await
+    .inspect_err(|err| log::warn!("Failed to get meme {meme_id} from the contract: {err:?}"))
     {
         Ok(Some(result)) => Ok(result),
         _ => {
             let api_url = format!("https://api.meme.cooking/meme/{}", meme_id);
             match get_cached_30s::<MemeCookingApiResponse>(&api_url).await {
                 Ok(api_response) => Ok(Some(api_response.meme.into())),
-                Err(_) => Ok(None),
+                Err(err) => {
+                    log::warn!("Failed to get meme {meme_id} from the API: {err:?}");
+                    Ok(None)
+                }
             }
         }
     }
@@ -467,7 +468,7 @@ pub async fn get_memecooking_prelaunch_info(
 pub async fn get_memecooking_finalized_info(
     meme_id: u64,
 ) -> Result<Option<MemeCookingInfo>, anyhow::Error> {
-    view_cached_30s(
+    view_not_cached(
         MEME_COOKING_CONTRACT_ID,
         "get_finalized_meme",
         &MemeCokingRequest { meme_id },

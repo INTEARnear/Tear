@@ -3,6 +3,7 @@ use std::fmt::Write;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::str::FromStr;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tearbot_common::bot_commands::{
     EmojiDistribution, MessageCommand, ReorderMode, TgCommand, Token,
@@ -1565,20 +1566,6 @@ impl XeonBotModule for FtBuybotModule {
                     && matches!(url.host_str(), Some("meme.cooking")) {
                         if let Some(meme_id) = url.path().strip_prefix("/meme/")
                             && let Ok(meme_id) = meme_id.parse() {
-                                if let Err(_) | Ok(None) =
-                                    get_memecooking_prelaunch_info(meme_id).await
-                                {
-                                    let message = "This auction doesn't exist\\! This error could happen because either:\n\\- The meme has already launched\\. In this case, try to enter its ticker instead of link\n\\- The meme has failed to launch, it can't be traded\n\\- Something went wrong on our side, send your link to @intearchat to resolve the issue".to_string();
-                                    let buttons = vec![vec![InlineKeyboardButton::callback(
-                                        "⬅️ Cancel",
-                                        bot.to_callback_data(&TgCommand::FtNotificationsSettings(target_chat_id), user_id)
-                                            .await,
-                                    )]];
-                                    let reply_markup = InlineKeyboardMarkup::new(buttons);
-                                    bot.send_text_message(chat_id.into(), message, reply_markup)
-                                        .await?;
-                                    return Ok(());
-                                }
                                 self.add_token(
                                     bot,
                                     user_id,
@@ -6685,6 +6672,28 @@ impl FtBuybotModule {
     ) -> Result<(), anyhow::Error> {
         if !chat_id.is_user() {
             return Ok(());
+        }
+        if let Token::MemeCooking(meme_id) = token {
+            let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+            let is_open = matches!(
+                get_memecooking_prelaunch_info(meme_id).await,
+                Ok(Some(meme)) if meme.end_timestamp_ms > now.as_millis() as u64
+            );
+            if !is_open {
+                let message = "This auction doesn't exist\\! This error could happen because either:\n\\- The meme has already launched\\. In this case, try to enter its ticker instead of link\n\\- The meme has failed to launch, it can't be traded\n\\- Something went wrong on our side, send your link to @intearchat to resolve the issue".to_string();
+                let buttons = vec![vec![InlineKeyboardButton::callback(
+                    "⬅️ Cancel",
+                    bot.to_callback_data(
+                        &TgCommand::FtNotificationsSettings(target_chat_id),
+                        user_id,
+                    )
+                    .await,
+                )]];
+                let reply_markup = InlineKeyboardMarkup::new(buttons);
+                bot.send_text_message(chat_id.into(), message, reply_markup)
+                    .await?;
+                return Ok(());
+            }
         }
         let bot_id = bot.id();
         let mut subscriber = if let Some(config) = self.bot_configs.get(&bot_id) {
