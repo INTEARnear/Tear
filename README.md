@@ -66,8 +66,8 @@ No additional setup is required.
 
 You need to have these environment variables:
 
-- `OPENAI_API_KEY`: OpenAI API key (if you plan to use GPT-4o and GPT-4o-mini)
-- `CEREBRAS_API_KEY`: Cerebras API key (if you plan to use Llama 70B). It will fall back to GPT-4o if the message contains an image, as this version of Llama is not multimodal.
+- `OPENAI_API_KEY`: OpenAI API key, for GPT models, editing the prompt, and moderation if the selected model fails
+- `ANTHROPIC_API_KEY`: Anthropic API key, for Claude models (the default is Claude Sonnet)
 
 #### Burrow Liquidations
 

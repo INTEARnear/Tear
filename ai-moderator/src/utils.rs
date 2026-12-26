@@ -395,8 +395,8 @@ Note that if something can be harmful, but is not explicitly mentioned in the ru
             image_jpeg,
         }
     } else {
-        log::error!("Failed to get {model:?} moderation response, defaulting to Gpt-4.1-mini");
-        let model = Model::Gpt4_1Mini;
+        log::error!("Failed to get {model:?} moderation response, defaulting to GPT Luna");
+        let model = Model::GptLuna;
         if let Ok(response) = model
             .get_ai_response::<ModerationResponse>(
                 &prompt,
@@ -414,7 +414,7 @@ Note that if something can be harmful, but is not explicitly mentioned in the ru
                 image_jpeg,
             }
         } else {
-            log::warn!("Gpt-4.1-mini failed to moderate message");
+            log::warn!("GPT Luna failed to moderate message");
             MessageRating::Ok {
                 judgement: ModerationJudgement::Good,
                 reasoning: "Error: failed to create a moderation thread, this should never happen"

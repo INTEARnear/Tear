@@ -1092,7 +1092,7 @@ impl Default for AiModeratorChatConfig {
             enabled: true,
             silent: false,
             deletion_message: "{user}, your message was removed by AI Moderator. Mods have been notified and will review it shortly if it was a mistake".to_string(),
-            model: Model::RecommendedBest,
+            model: Model::ClaudeSonnet,
             block_mostly_emoji_messages: false,
             block_forwarded_stories: true,
             ai_enabled: false,
@@ -1155,6 +1155,9 @@ impl AiModeratorBotConfig {
 
 impl AiModeratorModule {
     pub async fn new(xeon: Arc<XeonState>) -> Result<Self, anyhow::Error> {
+        for api_key in ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"] {
+            std::env::var(api_key).unwrap_or_else(|_| panic!("{api_key} not set"));
+        }
         let mut bot_configs = HashMap::new();
         for bot in xeon.bots() {
             let bot_id = bot.id();

@@ -84,9 +84,9 @@ The AI Moderator can't flag for review, update its model, or do anything other t
             chat_config.prompt, message_text, reasoning,
         );
         let model = if reached_base_rate_limit(*chat_id) {
-            Model::Gpt5Nano
+            Model::GptLuna
         } else {
-            Model::Gpt5Mini
+            Model::GptTerra
         };
         match model
             .get_ai_response::<PromptEditionResponse>(

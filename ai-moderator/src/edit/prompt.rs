@@ -195,9 +195,9 @@ pub async fn handle_edit_prompt_input(
                 return Ok(());
             };
             let model = if reached_base_rate_limit(target_chat_id) {
-                Model::Gpt5Nano
+                Model::GptLuna
             } else {
-                Model::Gpt5Mini
+                Model::GptTerra
             };
             let prompt = "You help users to configure their AI Moderator prompt. Your job is to rewrite the old prompt in accordance with the changes that the user requested. If possible, don't alter the parts that the user didn't ask to change.";
             match model
