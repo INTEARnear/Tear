@@ -60,18 +60,6 @@ pub fn draw_chart(symbol: &str, quote: QuoteCurrency, candles: &[Candle]) -> Vec
     let light = FontRef::try_from_slice(include_bytes!("../assets/Roboto-Light.ttf")).unwrap();
     let mut image = RgbImage::from_pixel(WIDTH, HEIGHT, BACKGROUND);
 
-    // Drawn first, so that it's behind the price labels and the candles
-    let watermark = load_from_memory(include_bytes!("../assets/intear-logo.png"))
-        .unwrap()
-        .into_rgba8();
-    let watermark_left = WIDTH - PADDING as u32 - watermark.width();
-    let watermark_top = HEIGHT - PADDING as u32 - watermark.height();
-    for (x, y, &Rgba([r, g, b, alpha])) in watermark.enumerate_pixels() {
-        let opacity = alpha as f32 / 255.0 * WATERMARK_OPACITY;
-        let pixel = image.get_pixel_mut(watermark_left + x, watermark_top + y);
-        *pixel = interpolate(Rgb([r, g, b]), *pixel, opacity);
-    }
-
     let first = candles.first().expect("No candles to draw");
     let last = candles.last().expect("No candles to draw");
     let lowest = candles.iter().map(|c| c.low).fold(f64::INFINITY, f64::min);
@@ -165,6 +153,17 @@ pub fn draw_chart(symbol: &str, quote: QuoteCurrency, candles: &[Candle]) -> Vec
         let body_bottom = price_to_y(candle.open.min(candle.close));
         let body_height = (body_bottom - body_top).max(1);
         fill(&mut image, left, body_top, candle_width, body_height, color);
+    }
+
+    let watermark = load_from_memory(include_bytes!("../assets/intear-logo.png"))
+        .unwrap()
+        .into_rgba8();
+    let watermark_left = (plot_right - PADDING) as u32 - watermark.width();
+    let watermark_top = (PLOT_BOTTOM - PADDING) as u32 - watermark.height();
+    for (x, y, &Rgba([r, g, b, alpha])) in watermark.enumerate_pixels() {
+        let opacity = alpha as f32 / 255.0 * WATERMARK_OPACITY;
+        let pixel = image.get_pixel_mut(watermark_left + x, watermark_top + y);
+        *pixel = interpolate(Rgb([r, g, b]), *pixel, opacity);
     }
 
     let change = last.close / first.open - 1.0;
