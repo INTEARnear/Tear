@@ -386,6 +386,15 @@ impl XeonBotModule for TipBotModule {
                     let Some(reply_to_user) = reply_to_message.from.as_ref() else {
                         return Ok(());
                     };
+                    // Telegram gives the same user ID to everyone who posts as a channel
+                    if reply_to_message.sender_chat.is_some() {
+                        let message = "Can't tip a channel or an anonymous admin".to_string();
+                        let buttons = Vec::<Vec<_>>::new();
+                        let reply_markup = InlineKeyboardMarkup::new(buttons);
+                        bot.send_text_message(chat_id.into(), message, reply_markup)
+                            .await?;
+                        return Ok(());
+                    }
 
                     let Ok(metadata) = get_ft_metadata(&token_contract).await else {
                         return Ok(());
@@ -633,6 +642,15 @@ impl XeonBotModule for TipBotModule {
                 if !reply_to_text.ends_with(
                     "reply to this message with your .near or .tg address to connect and claim",
                 ) {
+                    return Ok(());
+                }
+
+                if user_message.sender_chat.is_some() {
+                    let message = "Can't claim tips as a channel or an anonymous admin".to_string();
+                    let buttons = Vec::<Vec<_>>::new();
+                    let reply_markup = InlineKeyboardMarkup::new(buttons);
+                    bot.send_text_message(chat_id.into(), message, reply_markup)
+                        .await?;
                     return Ok(());
                 }
 
