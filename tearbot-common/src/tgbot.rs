@@ -1899,7 +1899,8 @@ impl MustAnswerCallbackQuery {
 
 impl Drop for MustAnswerCallbackQuery {
     fn drop(&mut self) {
-        if !self.callback_query_answered {
+        // If a handler panicked, a second panic here would abort the whole process
+        if !self.callback_query_answered && !std::thread::panicking() {
             panic!("Callback query {} was not answered", self.callback_query);
         }
     }
