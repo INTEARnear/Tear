@@ -1225,7 +1225,7 @@ impl XeonBotModule for HubModule {
                     return Ok(());
                 }
                 if text == "/paysupport" {
-                    let message = "To request a refund, please send a direct message to @slimytentacles\\. If you're eligible for a full refund by /terms, you don't have to state a reason, just send the invoice number from Telegram Settings \\-\\> My Stars\\.".to_string();
+                    let message = "To request a refund, please send a direct message to @EightEnthusiast\\. If you're eligible for a full refund by /terms, you don't have to state a reason, just send the invoice number from Telegram Settings \\-\\> My Stars\\.".to_string();
                     let buttons = Vec::<Vec<_>>::new();
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     bot.send_text_message(chat_id.into(), message, reply_markup)

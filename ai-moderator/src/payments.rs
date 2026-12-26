@@ -70,7 +70,7 @@ pub async fn open_billing(
     let Ok(member_count) = ctx.bot().bot().get_chat_member_count(target_chat_id).await else {
         log::error!("Failed to get member count for {target_chat_id}");
         let message =
-            "Failed to get member count, this is a bot bug, please report to @slimytentacles"
+            "Failed to get member count, this is a bot bug, please report to @EightEnthusiast"
                 .to_string();
         let buttons = Vec::<Vec<_>>::new();
         let reply_markup = InlineKeyboardMarkup::new(buttons);
@@ -525,7 +525,7 @@ AI Moderator: Your group has *{member_count}* members and requires *{required}* 
 
 AI moderation and some non\-AI features \(mute impersonators, block mostly emoji messages\) are *disabled* until you top up\.
 
-Please top up credits via the bot or DM @slimytentacles if you're having problems with Telegram Stars\."#,
+Please top up credits via the bot or DM @EightEnthusiast if you're having problems with Telegram Stars\."#,
                     balance = chat_credits.balance,
                 );
                 let buttons = Vec::<Vec<_>>::new();

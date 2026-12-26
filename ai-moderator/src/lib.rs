@@ -217,7 +217,7 @@ impl XeonBotModule for AiModeratorModule {
 
         if chat_id.is_user() && text.starts_with('/') {
             if text == "/support" || text == "/paysupport" {
-                let message = "For support, please contact @slimytentacles".to_string();
+                let message = "For support, please contact @EightEnthusiast".to_string();
                 let buttons = Vec::<Vec<_>>::new();
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 bot.send_text_message(chat_id.into(), message, reply_markup)

@@ -1075,7 +1075,7 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     };
 
                 if chat_config.wallet.is_some() {
-                    let message = "Wallet has already been set and cannot be changed\\. If you want to change it for security reasons, you can ask @slimytentacles in DM, but might take a while, as it's done manually".to_string();
+                    let message = "Wallet has already been set and cannot be changed\\. If you want to change it for security reasons, you can ask @EightEnthusiast in DM, but might take a while, as it's done manually".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
                         context
@@ -1122,6 +1122,26 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     return Ok(());
                 }
 
+                let chat_config =
+                    if let Some(bot_config) = self.bot_configs.get(&context.bot().id()) {
+                        (bot_config.chat_configs.get(&target_chat_id).await).unwrap_or_default()
+                    } else {
+                        return Ok(());
+                    };
+
+                if chat_config.wallet.is_some() {
+                    let message = "Wallet has already been set and cannot be changed\\. If you want to change it for security reasons, you can ask @EightEnthusiast in DM, but might take a while, as it's done manually".to_string();
+                    let buttons = vec![vec![InlineKeyboardButton::callback(
+                        "⬅️ Back",
+                        context
+                            .to_callback_data(&TgCommand::TipBotChatSettings { target_chat_id })
+                            .await,
+                    )]];
+                    let reply_markup = InlineKeyboardMarkup::new(buttons);
+                    context.edit_or_send(message, reply_markup).await?;
+                    return Ok(());
+                }
+
                 if account_exists(&wallet).await {
                     let message = "A wallet with this name already exists".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
@@ -1153,26 +1173,27 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                 {
                     Ok(tx) => {
                         if tx.is_success() {
-                            if let Some(bot_config) = self.bot_configs.get(&context.bot().id()) {
-                                let chat_config = bot_config
-                                    .chat_configs
-                                    .get(&target_chat_id)
-                                    .await
-                                    .unwrap_or_default();
+                            let Some(bot_config) = self.bot_configs.get(&context.bot().id()) else {
+                                return Ok(());
+                            };
+                            let saved_wallet = bot_config
+                                .chat_configs
+                                .edit(
+                                    target_chat_id,
+                                    |chat_config| {
+                                        chat_config.wallet.get_or_insert(wallet.clone()).clone()
+                                    },
+                                    Some(TipBotChatConfig::default()),
+                                )
+                                .await?;
 
-                                bot_config
-                                    .chat_configs
-                                    .insert_or_update(
-                                        target_chat_id,
-                                        TipBotChatConfig {
-                                            wallet: Some(wallet.clone()),
-                                            ..chat_config
-                                        },
-                                    )
-                                    .await?;
-                            }
-
-                            let message = "Tip treasury wallet created successfully".to_string();
+                            let message = if saved_wallet == wallet {
+                                "Tip treasury wallet created successfully".to_string()
+                            } else {
+                                format!(
+                                    "Another admin has already set the wallet to `{saved_wallet}`"
+                                )
+                            };
                             let buttons = vec![vec![InlineKeyboardButton::callback(
                                 "⬅️ Back",
                                 context

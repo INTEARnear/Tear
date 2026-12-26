@@ -94,7 +94,7 @@ pub enum IndexerEvent {
 }
 
 impl IndexerEvent {
-    fn get_timestamp(&self) -> chrono::DateTime<chrono::Utc> {
+    pub fn get_timestamp(&self) -> chrono::DateTime<chrono::Utc> {
         let nanosec = match self {
             IndexerEvent::NftMint(event) => event.block_timestamp_nanosec,
             IndexerEvent::NftTransfer(event) => event.block_timestamp_nanosec,
