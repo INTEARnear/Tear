@@ -105,6 +105,22 @@ impl TipBotModule {
         })
     }
 
+    /// If a group owner deletes their exported wallet, its name can't be given to another chat,
+    /// since the previous one could still use it here
+    async fn was_wallet_used(&self, wallet: &AccountId) -> Result<bool, anyhow::Error> {
+        for bot_config in self.bot_configs.values() {
+            if bot_config
+                .chat_configs
+                .values()
+                .await?
+                .any(|chat_config| chat_config.wallet.as_ref() == Some(wallet))
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     async fn check_treasury_near_balance(&self, treasury_wallet: &AccountId) -> Result<(), String> {
         let treasury_balance = match Account(treasury_wallet.to_string().parse().unwrap())
             .view()
@@ -1142,7 +1158,7 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     return Ok(());
                 }
 
-                if account_exists(&wallet).await {
+                if account_exists(&wallet).await || self.was_wallet_used(&wallet).await? {
                     let message = "A wallet with this name already exists".to_string();
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "⬅️ Back",
