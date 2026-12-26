@@ -1947,10 +1947,13 @@ impl XeonBotModule for HubModule {
                     #[cfg(feature = "trading-bot-module")]
                     let buttons = vec![vec![InlineKeyboardButton::callback(
                         "🎖️ Manage Your Badge",
-                        bot.to_callback_data(&TgCommand::TradingBotBadges {
-                            selected_account_id: None,
-                            page: 0,
-                        })
+                        bot.to_callback_data(
+                            &TgCommand::TradingBotBadges {
+                                selected_account_id: None,
+                                page: 0,
+                            },
+                            user_id,
+                        )
                         .await,
                     )]];
                     #[cfg(not(feature = "trading-bot-module"))]

@@ -76,10 +76,10 @@ struct ProposalInfo {
     #[serde(with = "dec_format")]
     voting_duration_ns: u64,
     total_votes: Votes,
-    title: String,
+    title: Option<String>,
     voting_options: Vec<String>,
     votes: Vec<Votes>,
-    link: String,
+    link: Option<String>,
 }
 
 #[cached(result = true, time = 10)]
@@ -110,6 +110,11 @@ async fn get_proposal(proposal_id: u64) -> Result<ProposalInfo, anyhow::Error> {
         }
     }
     anyhow::bail!("Proposal {} not found after 100 attempts", proposal_id)
+}
+
+fn format_forum_link(link: Option<&str>) -> String {
+    link.map(|link| format!(" \\| [View on Forum]({})", markdown::escape_link_url(link)))
+        .unwrap_or_default()
 }
 
 fn format_time_remaining(voting_end_ns: u64) -> String {
@@ -205,8 +210,11 @@ impl HouseOfStakeModule {
                 let bot_id = *bot_id;
                 let proposer_id = data.proposer_id.clone();
                 let proposal_id = data.proposal_id;
-                let title = proposal_info.title.clone();
-                let link = proposal_info.link.clone();
+                let title = proposal_info
+                    .title
+                    .clone()
+                    .unwrap_or("Untitled".to_string());
+                let forum_link = format_forum_link(proposal_info.link.as_deref());
 
                 tokio::spawn(async move {
                     let Some(bot) = xeon.bot(&bot_id) else {
@@ -222,14 +230,13 @@ impl HouseOfStakeModule {
 📋 *Proposal*: {title}
 👤 *Proposed by*: {proposer}
 
-[View on HoS](https://gov.houseofstake.org/proposals/{proposal_id}) \\| [View on Forum]({link})",
+[View on HoS](https://gov.houseofstake.org/proposals/{proposal_id}){forum_link}",
                         title = markdown::escape(&title),
                         proposer = format_account_id(
                             &proposer_id,
                             CosmeticsPlace::Chat(&bot, chat_id.chat_id())
                         )
                         .await,
-                        link = markdown::escape_link_url(&link),
                     );
 
                     let buttons = Vec::<Vec<_>>::new();
@@ -269,8 +276,11 @@ impl HouseOfStakeModule {
                 let bot_id = *bot_id;
                 let account_id = data.account_id.clone();
                 let proposal_id = data.proposal_id;
-                let title = proposal_info.title.clone();
-                let link = proposal_info.link.clone();
+                let title = proposal_info
+                    .title
+                    .clone()
+                    .unwrap_or("Untitled".to_string());
+                let forum_link = format_forum_link(proposal_info.link.as_deref());
 
                 tokio::spawn(async move {
                     let Some(bot) = xeon.bot(&bot_id) else {
@@ -286,14 +296,13 @@ impl HouseOfStakeModule {
 📋 *Proposal*: {title}
 👤 *Approved by*: {account}
 
-[Vote Now](https://gov.houseofstake.org/proposals/{proposal_id}) \\| [View on Forum]({link})",
+[Vote Now](https://gov.houseofstake.org/proposals/{proposal_id}){forum_link}",
                         title = markdown::escape(&title),
                         account = format_account_id(
                             &account_id,
                             CosmeticsPlace::Chat(&bot, chat_id.chat_id())
                         )
                         .await,
-                        link = markdown::escape_link_url(&link),
                     );
 
                     let buttons = Vec::<Vec<_>>::new();
@@ -340,8 +349,11 @@ impl HouseOfStakeModule {
                 let proposal_id = data.proposal_id;
                 let vote = data.vote;
                 let account_balance = data.account_balance;
-                let title = proposal_info.title.clone();
-                let link = proposal_info.link.clone();
+                let title = proposal_info
+                    .title
+                    .clone()
+                    .unwrap_or("Untitled".to_string());
+                let forum_link = format_forum_link(proposal_info.link.as_deref());
                 let voting_options = proposal_info.voting_options.clone();
                 let votes = proposal_info.votes.clone();
                 let total_voters = proposal_info.total_votes.total_votes;
@@ -392,7 +404,7 @@ impl HouseOfStakeModule {
 
 🗳 *Vote Breakdown*:
 {vote_breakdown}
-[Vote](https://gov.houseofstake.org/proposals/{proposal_id}) \\| [View on Forum]({link})",
+[Vote](https://gov.houseofstake.org/proposals/{proposal_id}){forum_link}",
                         title = markdown::escape(&title),
                         account = format_account_id(
                             &account_id,
@@ -409,7 +421,6 @@ impl HouseOfStakeModule {
                                 .replace("NEAR", "veNEAR")
                         ),
                         time_remaining = markdown::escape(&time_remaining),
-                        link = markdown::escape_link_url(&link)
                     );
 
                     let buttons = Vec::<Vec<_>>::new();
