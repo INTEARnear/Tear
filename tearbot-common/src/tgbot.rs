@@ -353,13 +353,20 @@ impl BotData {
         user_id: UserId,
         referrer: UserId,
     ) -> Result<bool, anyhow::Error> {
+        if user_id == referrer {
+            return Ok(false);
+        }
         self.referred_by
             .insert_if_not_exists(user_id, referrer)
             .await
     }
 
     pub async fn get_referrer(&self, user_id: UserId) -> Option<UserId> {
-        self.referred_by.get(&user_id).await
+        self.referred_by
+            .get(&user_id)
+            .await
+            // Used to be possible
+            .filter(|referrer| *referrer != user_id)
     }
 
     pub async fn user_spent(&self, user_id: UserId, token_id: AccountId, amount: FtBalance) {
@@ -538,7 +545,7 @@ impl BotData {
     pub async fn get_referrals(&self, user_id: UserId) -> Vec<UserId> {
         if let Ok(data) = self.referred_by.values().await {
             data.filter_map(|entry| {
-                if *entry.value() == user_id {
+                if *entry.value() == user_id && *entry.key() != user_id {
                     Some(*entry.key())
                 } else {
                     None
