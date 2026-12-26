@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes, createHash } from 'crypto';
+import { getSession } from '@/lib/session';
 
 function generateCodeVerifier(): string {
   return randomBytes(32).toString('base64url');
@@ -10,11 +11,10 @@ function generateCodeChallenge(verifier: string): string {
 }
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const token = searchParams.get('token');
-
-  if (!token) {
-    return NextResponse.json({ error: 'Missing token' }, { status: 400 });
+  if (!getSession(request)) {
+    return NextResponse.redirect(
+      process.env.ENV === 'production' ? 'https://connect.intea.rs/' : 'http://localhost:3000/'
+    );
   }
 
   const clientId = process.env.X_CLIENT_ID;
@@ -46,12 +46,6 @@ export async function GET(request: NextRequest) {
     maxAge: 600,
   });
   response.cookies.set('oauth_state', state, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'lax',
-    maxAge: 600,
-  });
-  response.cookies.set('token', token, {
     httpOnly: true,
     secure: true,
     sameSite: 'lax',

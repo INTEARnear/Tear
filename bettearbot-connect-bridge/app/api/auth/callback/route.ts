@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyEd25519Signature } from '@/lib/crypto';
 import { saveXConnection } from '@/lib/db';
+import { getSession } from '@/lib/session';
 
 interface XTokenResponse {
   access_token: string;
@@ -22,9 +22,9 @@ export async function GET(request: NextRequest) {
 
   const codeVerifier = request.cookies.get('code_verifier')?.value;
   const savedState = request.cookies.get('oauth_state')?.value;
-  const token = request.cookies.get('token')?.value;
+  const session = getSession(request);
 
-  if (!code || !state || !codeVerifier || !savedState || !token) {
+  if (!code || !state || !codeVerifier || !savedState || !session) {
     if (!code) {
       console.error('Missing code parameter');
     }
@@ -37,10 +37,10 @@ export async function GET(request: NextRequest) {
     if (!savedState) {
       console.error('Missing oauth_state parameter');
     }
-    if (!token) {
-      console.error('Missing token parameter');
+    if (!session) {
+      console.error('Missing or invalid session');
     }
-    return new NextResponse('An error occurred. If you opened this page in Telegram browser, it might not work. Try in a regular browser.', { status: 400 });
+    return new NextResponse('An error occurred. If you opened this page in Telegram browser, it might not work. Try copying the link from the bot to a regular browser.', { status: 400 });
   }
 
   if (state !== savedState) {
@@ -49,9 +49,8 @@ export async function GET(request: NextRequest) {
 
   const clientId = process.env.X_CLIENT_ID;
   const clientSecret = process.env.X_CLIENT_SECRET;
-  const publicKey = process.env.PUBLIC_KEY;
 
-  if (!clientId || !clientSecret || !publicKey) {
+  if (!clientId || !clientSecret) {
     return new NextResponse('Server misconfiguration', { status: 500 });
   }
 
@@ -94,29 +93,14 @@ export async function GET(request: NextRequest) {
 
     const userData: XUserResponse = await userResponse.json();
 
-    // Re-verify token signature before saving to database
-    const decoded = Buffer.from(token, 'base64').toString('utf-8');
-    const firstComma = decoded.indexOf(',');
-    const signature = decoded.slice(0, firstComma);
-    const rest = decoded.slice(firstComma + 1);
-    const secondComma = rest.indexOf(',');
-    const userId = rest.slice(0, secondComma);
+    saveXConnection(session.userId, userData.data.id);
 
-    const isValid = verifyEd25519Signature(publicKey, userId, signature);
-    if (!isValid) {
-      return new NextResponse('Invalid token signature', { status: 401 });
-    }
-
-    saveXConnection(userId, userData.data.id);
-
-    const homeUrl = new URL(process.env.ENV === 'production' ? 'https://connect.intea.rs/' : 'http://localhost:3000/');
-    homeUrl.searchParams.set('token', token);
-
-    const response = NextResponse.redirect(homeUrl);
+    const response = NextResponse.redirect(
+      process.env.ENV === 'production' ? 'https://connect.intea.rs/' : 'http://localhost:3000/'
+    );
 
     response.cookies.delete('code_verifier');
     response.cookies.delete('oauth_state');
-    response.cookies.delete('token');
 
     return response;
   } catch (error) {

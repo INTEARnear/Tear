@@ -539,6 +539,7 @@ pub enum TgCommand {
     ReferralWithdraw,
     OpenAccountConnectionMenu,
     SetReferralNotifications(bool),
+    ConfirmNearAccount(AccountId),
     DisconnectNearAccount,
     #[cfg(feature = "ft-buybot-module")]
     FtNotificationsEnableSubscriptionLpAdd(NotificationDestination, Token),
@@ -2547,6 +2548,9 @@ impl Resource for UnseenWrap2026 {
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct ConnectedAccounts {
     pub near: Option<ConnectedNearAccount>,
+    /// Connected on the site, but not confirmed in the bot yet
+    #[serde(default)]
+    pub unconfirmed_near: Option<ConnectedNearAccount>,
     pub x: Option<XId>,
 }
 

@@ -1,25 +1,16 @@
 'use client';
 
 import { NearWalletBase } from '@hot-labs/near-connect';
-import { useSearchParams } from 'next/navigation';
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState } from 'react';
 
-interface VerifyResponse {
-  valid: boolean;
-  userId?: string;
-  name?: string;
-  error?: string;
+interface UserResponse {
+  userId: string;
+  name: string;
+  x: string | null;
+  near: string | null;
 }
 
-interface ConnectionResponse {
-  x?: string;
-  near?: string;
-  error?: string;
-}
-
-function HomeContent() {
-  const searchParams = useSearchParams();
-  const token = searchParams.get('token');
+export default function Home() {
   const [state, setState] = useState<
     | 'loading'
     | 'verified'
@@ -29,15 +20,13 @@ function HomeContent() {
     | 'connecting-near'
     | 'near-signed-in'
     | 'verifying-near'
-  >(() => (token ? 'loading' : 'error'));
-  const [data, setData] = useState<VerifyResponse | null>(null);
+  >('loading');
+  const [data, setData] = useState<UserResponse | null>(null);
   const [xUserId, setXUserId] = useState<string | null>(null);
   const [nearAccountId, setNearAccountId] = useState<string | null>(null);
   const [nearWallet, setNearWallet] = useState<NearWalletBase | null>(null);
 
   const handleDisconnectX = async () => {
-    if (!token) return;
-
     setState('disconnecting-x');
     try {
       const response = await fetch('/api/disconnect', {
@@ -45,12 +34,14 @@ function HomeContent() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ token, type: 'x' }),
+        body: JSON.stringify({ type: 'x' }),
       });
 
       if (response.ok) {
         setXUserId(null);
         setState('verified');
+      } else if (response.status === 401) {
+        setState('error');
       } else {
         setState('verified');
         alert('Failed to disconnect. Please try again.');
@@ -63,8 +54,6 @@ function HomeContent() {
   };
 
   const handleDisconnectNear = async () => {
-    if (!token) return;
-
     setState('disconnecting-near');
     try {
       const response = await fetch('/api/disconnect', {
@@ -72,12 +61,14 @@ function HomeContent() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ token, type: 'near' }),
+        body: JSON.stringify({ type: 'near' }),
       });
 
       if (response.ok) {
         setNearAccountId(null);
         setState('verified');
+      } else if (response.status === 401) {
+        setState('error');
       } else {
         setState('verified');
         alert('Failed to disconnect. Please try again.');
@@ -90,7 +81,7 @@ function HomeContent() {
   };
 
   const handleConnectNear = async () => {
-    if (!token || !data?.userId) return;
+    if (!data) return;
 
     setState('connecting-near');
     try {
@@ -135,7 +126,7 @@ function HomeContent() {
   };
 
   const handleVerifyNear = async () => {
-    if (!token || !data?.userId || !nearWallet || !nearAccountId) return;
+    if (!data || !nearWallet || !nearAccountId) return;
 
     setState('verifying-near');
     try {
@@ -159,19 +150,19 @@ function HomeContent() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          token,
           accountId: signResult.accountId,
           publicKey: signResult.publicKey,
           signature: signResult.signature,
           message,
           nonce: nonceBase64,
-          recipient,
         }),
       });
 
       if (response.ok) {
         setState('verified');
         setNearWallet(null);
+      } else if (response.status === 401) {
+        setState('error');
       } else {
         setState('near-signed-in');
         alert('Failed to verify NEAR account. Please try again.');
@@ -184,46 +175,23 @@ function HomeContent() {
   };
 
   useEffect(() => {
-    if (!token) return;
-
-    fetch(`/api/verify?token=${encodeURIComponent(token)}`)
-      .then((res) => res.json())
-      .then(async (verifyData: VerifyResponse) => {
-        if (!verifyData.valid) {
+    fetch('/api/user')
+      .then(async (res) => {
+        if (!res.ok) {
           setState('error');
-          setData(verifyData);
           return;
         }
 
-        setData(verifyData);
-
-        try {
-          const decoded = Buffer.from(token, 'base64').toString('utf-8');
-          const firstComma = decoded.indexOf(',');
-          const signature = decoded.slice(0, firstComma);
-          const userId = verifyData.userId;
-
-          const connRes = await fetch(
-            `/api/user?id=${encodeURIComponent(userId!)}&signature=${encodeURIComponent(signature)}`
-          );
-          const connData: ConnectionResponse = await connRes.json();
-
-          if (connData.x) {
-            setXUserId(connData.x);
-          }
-          if (connData.near) {
-            setNearAccountId(connData.near);
-          }
-          setState('verified');
-        } catch (err) {
-          console.error('Connection check error:', err);
-          setState('verified');
-        }
+        const user: UserResponse = await res.json();
+        setData(user);
+        setXUserId(user.x);
+        setNearAccountId(user.near);
+        setState('verified');
       })
       .catch(() => {
         setState('error');
       });
-  }, [token]);
+  }, []);
 
   if (state === 'loading') {
     return (
@@ -239,7 +207,10 @@ function HomeContent() {
         <div className="bg-white rounded-lg shadow-lg p-6 md:p-12 max-w-md w-full mx-4 text-center">
           <div className="text-red-500 text-4xl md:text-5xl mb-4 md:mb-6">⚠️</div>
           <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-3 md:mb-4">Error 67</h1>
-          <p className="text-sm md:text-base text-gray-600">Go back to the bot and use the button directly.</p>
+          <p className="text-sm md:text-base text-gray-600">
+            This link has expired, or this page was moved to another browser. Go back to the bot, open the menu again, and
+            copy the link from the button.
+          </p>
         </div>
       </main>
     );
@@ -272,7 +243,7 @@ function HomeContent() {
             </>
           ) : (
             <a
-              href={`/api/auth?token=${encodeURIComponent(token!)}`}
+              href="/api/auth"
               className="block w-full text-center bg-black hover:bg-gray-800 text-white font-semibold px-4 md:px-6 py-2.5 md:py-3 rounded-lg transition-colors text-sm md:text-base"
             >
               Connect X
@@ -310,6 +281,9 @@ function HomeContent() {
               <div className="bg-gray-50 rounded-lg p-3 md:p-4 mb-3 md:mb-4">
                 <p className="text-gray-600 text-xs md:text-sm mb-1">NEAR Account ID</p>
                 <p className="text-sm md:text-lg font-mono text-gray-900 break-all">{nearAccountId}</p>
+                <p className="text-xs text-gray-500 mt-2">
+                  If you just connected it, confirm it in the bot
+                </p>
               </div>
               <button
                 onClick={handleDisconnectNear}
@@ -331,19 +305,5 @@ function HomeContent() {
         </div>
       </div>
     </main>
-  );
-}
-
-export default function Home() {
-  return (
-    <Suspense
-      fallback={
-        <main className="flex min-h-screen flex-col items-center justify-center p-4 md:p-24">
-          <div className="text-xl md:text-2xl font-semibold">Loading...</div>
-        </main>
-      }
-    >
-      <HomeContent />
-    </Suspense>
   );
 }

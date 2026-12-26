@@ -12,6 +12,7 @@ use base64::{
     prelude::{BASE64_STANDARD, BASE64_URL_SAFE},
 };
 use cached::proc_macro::cached;
+use chrono::{TimeDelta, Utc};
 use itertools::Itertools;
 use near_crypto::SecretKey;
 use serde::{Deserialize, Serialize};
@@ -210,12 +211,15 @@ impl XeonBotModule for HubModule {
                         continue;
                     }
                 };
-                let signature = connection_key.sign(b"get_all");
-                let url = format!(
-                    "{}/api/get-all?signature={}",
-                    connection_host.trim_end_matches('/'),
-                    signature
-                );
+                let timestamp = Utc::now().timestamp_millis();
+                let signature = connection_key.sign(format!("get_all,{timestamp}").as_bytes());
+                let request = get_reqwest_client()
+                    .get(format!(
+                        "{}/api/get-all",
+                        connection_host.trim_end_matches('/')
+                    ))
+                    .header("X-Timestamp", timestamp)
+                    .header("X-Signature", signature.to_string());
 
                 #[derive(Deserialize)]
                 struct BridgeAllUserResponse {
@@ -225,7 +229,7 @@ impl XeonBotModule for HubModule {
                     near: Option<AccountId>,
                 }
 
-                match get_reqwest_client().get(&url).send().await {
+                match request.send().await {
                     Ok(response) => {
                         if response.status().is_success() {
                             match response.json::<Vec<BridgeAllUserResponse>>().await {
@@ -245,7 +249,7 @@ impl XeonBotModule for HubModule {
                                             .unwrap_or_default();
 
                                         let mut x_changed = false;
-                                        let mut near_changed = false;
+                                        let mut near_disconnected = false;
 
                                         if let Some(x_user_id) = bridge_response.x {
                                             let new_x = Some(XId(x_user_id.clone()));
@@ -260,23 +264,39 @@ impl XeonBotModule for HubModule {
                                             }
                                         }
 
-                                        if let Some(near_account_id) = bridge_response.near {
-                                            let new_near =
-                                                Some(ConnectedNearAccount(near_account_id.clone()));
-                                            if connected.near != new_near {
-                                                near_changed = true;
-                                                connected.near = new_near;
-                                            }
-                                        } else {
-                                            if connected.near.is_some() {
-                                                near_changed = true;
-                                                connected.near = None;
-                                            }
+                                        let bridge_near =
+                                            bridge_response.near.map(ConnectedNearAccount);
+                                        if bridge_near.is_none() && connected.near.is_some() {
+                                            near_disconnected = true;
+                                            connected.near = None;
                                         }
+                                        let new_unconfirmed_near = bridge_near.filter(|account| {
+                                            connected.near.as_ref() != Some(account)
+                                        });
+                                        let unconfirmed_near_changed =
+                                            connected.unconfirmed_near != new_unconfirmed_near;
 
-                                        if x_changed || near_changed {
+                                        if x_changed
+                                            || near_disconnected
+                                            || unconfirmed_near_changed
+                                        {
                                             if let Err(e) = connected_accounts_clone
-                                                .insert_or_update(user_id, connected.clone())
+                                                .edit(
+                                                    user_id,
+                                                    |saved| {
+                                                        if x_changed {
+                                                            saved.x = connected.x.clone();
+                                                        }
+                                                        if near_disconnected {
+                                                            saved.near = None;
+                                                        }
+                                                        if unconfirmed_near_changed {
+                                                            saved.unconfirmed_near =
+                                                                new_unconfirmed_near.clone();
+                                                        }
+                                                    },
+                                                    Some(ConnectedAccounts::default()),
+                                                )
                                                 .await
                                             {
                                                 log::warn!(
@@ -284,6 +304,27 @@ impl XeonBotModule for HubModule {
                                                     user_id
                                                 );
                                                 continue;
+                                            }
+
+                                            if unconfirmed_near_changed
+                                                && let Some(ConnectedNearAccount(account_id)) =
+                                                    new_unconfirmed_near
+                                                && let Some(bot_id) = main_bot_id
+                                            {
+                                                let xeon = Arc::clone(&xeon_clone);
+                                                tokio::spawn(async move {
+                                                    if let Some(bot) = xeon.bot(&bot_id)
+                                                        && let Err(err) =
+                                                            ask_to_confirm_near_account(
+                                                                &bot, user_id, account_id,
+                                                            )
+                                                            .await
+                                                    {
+                                                        log::warn!(
+                                                            "Failed to ask {user_id} to confirm their NEAR account: {err:?}"
+                                                        );
+                                                    }
+                                                });
                                             }
 
                                             if let Some(bot_id) = main_bot_id {
@@ -323,24 +364,9 @@ impl XeonBotModule for HubModule {
                                                         }
                                                     }
 
-                                                    if near_changed {
-                                                        if let Some(near_account) = &connected.near
-                                                        {
-                                                            changes.push(
-                                                                format_account_id(
-                                                                    &near_account.0,
-                                                                    CosmeticsPlace::Chat(
-                                                                        &bot,
-                                                                        ChatId(user_id.0 as i64),
-                                                                    ),
-                                                                )
-                                                                .await,
-                                                            );
-                                                        } else {
-                                                            changes.push(
-                                                                "NEAR: Disconnected".to_string(),
-                                                            );
-                                                        }
+                                                    if near_disconnected {
+                                                        changes
+                                                            .push("NEAR: Disconnected".to_string());
                                                     }
 
                                                     if !changes.is_empty() || !errors.is_empty() {
@@ -2573,6 +2599,41 @@ Your withdrawable balance: {}, connected account: {}
                 ]);
                 context.edit_or_send(message, reply_markup).await?;
             }
+            TgCommand::ConfirmNearAccount(account_id) => {
+                let account = ConnectedNearAccount(account_id.clone());
+                let is_connected = self
+                    .connected_accounts
+                    .edit(
+                        context.user_id(),
+                        |connected| {
+                            if connected.unconfirmed_near.as_ref() == Some(&account) {
+                                connected.near = connected.unconfirmed_near.take();
+                            }
+                            connected.near.as_ref() == Some(&account)
+                        },
+                        Some(ConnectedAccounts::default()),
+                    )
+                    .await?;
+                let message = if is_connected {
+                    format!(
+                        "Connected NEAR account: {}",
+                        format_account_id(
+                            &account_id,
+                            CosmeticsPlace::Chat(context.bot(), context.chat_id().chat_id()),
+                        )
+                        .await
+                    )
+                } else {
+                    "This account isn't connected on the site anymore\\. Connect it again if you want to use it"
+                        .to_string()
+                };
+                let reply_markup =
+                    InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
+                        "⬅️ Back",
+                        context.to_callback_data(&TgCommand::OpenMainMenu).await,
+                    )]]);
+                context.edit_or_send(message, reply_markup).await?;
+            }
             TgCommand::DisconnectNearAccount => {
                 match self.disconnect_near_account(context.user_id()).await {
                     Ok(()) => {
@@ -2803,22 +2864,25 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                 connection_host.trim_end_matches('/')
             ))
             .json(&serde_json::json!({
-                "token": connection_token(user_id, ""),
                 "type": "near",
             }))
+            .header(
+                "Cookie",
+                format!("session={}", connection_token(user_id, "")),
+            )
             .send()
             .await?
             .error_for_status()?;
-        let mut connected = self
-            .connected_accounts
-            .get(&user_id)
-            .await
-            .unwrap_or_default();
-        connected.near = None;
         self.connected_accounts
-            .insert_or_update(user_id, connected)
-            .await?;
-        Ok(())
+            .edit(
+                user_id,
+                |connected| {
+                    connected.near = None;
+                    connected.unconfirmed_near = None;
+                },
+                Some(ConnectedAccounts::default()),
+            )
+            .await
     }
 
     async fn open_connection_menu(
@@ -2837,7 +2901,7 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
             .await
             .and_then(|c| c.x);
         let mut message =
-            "Click the button below to connect your X and NEAR accounts\\. *Make sure to use a real browser and not Telegram's built\\-in browser\\.*\n".to_string();
+            "Click the button below to connect your X and NEAR accounts\\. *Make sure to use a real browser and not Telegram's built\\-in browser\\.* If it opens in Telegram, copy the link from the button instead\\. The link works for an hour, don't share it with anyone\\.\n".to_string();
         if let Some(x_id) = x_id {
             if let Ok(x_username) = get_x_username(x_id.0).await {
                 message += &format!(
@@ -2846,31 +2910,45 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                 );
             }
         }
-        if let Some(near_account_id) = self
-            .connected_accounts
-            .get(&context.user_id())
-            .await
-            .and_then(|c| c.near)
-        {
-            message += &format!(
-                "\nConnected NEAR account: {}",
-                format_account_id(
-                    &near_account_id.0,
-                    CosmeticsPlace::Chat(context.bot(), context.chat_id().chat_id()),
-                )
-                .await
-            );
+        let mut buttons = Vec::new();
+        if let Some(connected) = self.connected_accounts.get(&context.user_id()).await {
+            if let Some(near_account_id) = connected.near {
+                message += &format!(
+                    "\nConnected NEAR account: {}",
+                    format_account_id(
+                        &near_account_id.0,
+                        CosmeticsPlace::Chat(context.bot(), context.chat_id().chat_id()),
+                    )
+                    .await
+                );
+            }
+            if let Some(ConnectedNearAccount(account_id)) = connected.unconfirmed_near {
+                message += &format!(
+                    "\nNot confirmed yet: {}",
+                    format_account_id(
+                        &account_id,
+                        CosmeticsPlace::Chat(context.bot(), context.chat_id().chat_id()),
+                    )
+                    .await
+                );
+                buttons.push(vec![InlineKeyboardButton::callback(
+                    format!("✅ Confirm {account_id}"),
+                    context
+                        .to_callback_data(&TgCommand::ConfirmNearAccount(account_id))
+                        .await,
+                )]);
+            }
         }
         let chat = context
             .bot()
             .bot()
             .get_chat(context.chat_id().chat_id())
             .await?;
-        let reply_markup = InlineKeyboardMarkup::new(vec![
+        buttons.extend(vec![
             vec![InlineKeyboardButton::url(
                 "Connect Accounts",
                 format!(
-                    "https://connect.intea.rs/?token={}",
+                    "https://connect.intea.rs/api/session?token={}",
                     connection_token(context.user_id(), chat.first_name().unwrap_or_default())
                 )
                 .parse()
@@ -2881,6 +2959,7 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                 context.to_callback_data(&TgCommand::OpenMainMenu).await,
             )],
         ]);
+        let reply_markup = InlineKeyboardMarkup::new(buttons);
         context.edit_or_send(message, reply_markup).await?;
         Ok(())
     }
@@ -3103,15 +3182,41 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
     }
 }
 
-/// What connect.intea.rs takes to act for the user: the user id signed with `CONNECTION_KEY`, and
-/// the name to show
+/// Tips and referral rewards are sent to this account, so a leaked connect link shouldn't be enough
+/// to change it
+async fn ask_to_confirm_near_account(
+    bot: &BotData,
+    user_id: UserId,
+    account_id: AccountId,
+) -> Result<(), anyhow::Error> {
+    let message = format!(
+        "Do you want to connect {}? Your tips and referral rewards will be sent to this account\\.\n\nIf you didn't connect it on connect\\.intea\\.rs yourself, ignore this message",
+        format_account_id(
+            &account_id,
+            CosmeticsPlace::Chat(bot, ChatId(user_id.0 as i64)),
+        )
+        .await
+    );
+    let reply_markup = InlineKeyboardMarkup::new(vec![vec![InlineKeyboardButton::callback(
+        "✅ Confirm",
+        bot.to_callback_data(&TgCommand::ConfirmNearAccount(account_id), user_id)
+            .await,
+    )]]);
+    bot.send_text_message(ChatId(user_id.0 as i64).into(), message, reply_markup)
+        .await?;
+    Ok(())
+}
+
+/// What connect.intea.rs takes to act for the user for the next hour, signed with `CONNECTION_KEY`
 fn connection_token(user_id: UserId, name: &str) -> String {
+    let expiration_timestamp = (Utc::now() + TimeDelta::hours(1)).timestamp();
+    let data = format!("connect,{user_id},{expiration_timestamp},{name}");
     let signature = std::env::var("CONNECTION_KEY")
         .unwrap()
         .parse::<SecretKey>()
         .unwrap()
-        .sign(user_id.to_string().as_bytes());
-    BASE64_URL_SAFE.encode(format!("{signature},{user_id},{name}"))
+        .sign(data.as_bytes());
+    BASE64_URL_SAFE.encode(format!("{signature},{data}"))
 }
 
 #[allow(unused_variables)] // If no features with notifications are enabled
