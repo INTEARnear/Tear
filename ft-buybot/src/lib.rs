@@ -200,8 +200,6 @@ impl FtBuybotModule {
             let bot_configs = Arc::clone(&self.bot_configs);
 
             let token = Token::TokenId(token_id.clone());
-            let metadata = get_token_metadata(&token).await?;
-            let token_name = markdown::escape(&metadata.name);
 
             for bot in xeon.bots() {
                 let bot_id = bot.id();
@@ -254,7 +252,6 @@ impl FtBuybotModule {
                             let token_id = token_id.clone();
                             let token = token.clone();
                             let trader = trader.clone();
-                            let token_name = token_name.clone();
                             let tokens = event.balance_changes.keys().cloned().collect::<Vec<_>>();
                             let referrer = event.referrer.clone();
                             tokio::spawn(async move {
@@ -300,7 +297,7 @@ impl FtBuybotModule {
                                     let token_name = if is_trending_chat || is_dumpers_chat {
                                         markdown::escape(&get_token_metadata(&token).await?.symbol)
                                     } else {
-                                        token_name
+                                        markdown::escape(&get_token_metadata(&token).await?.name)
                                     };
                                     if !is_trending_chat
                                         && !is_dumpers_chat
@@ -505,10 +502,6 @@ impl FtBuybotModule {
 
         let token_1 = Token::TokenId(token_id_1.clone());
         let token_2 = Token::TokenId(token_id_2.clone());
-        let metadata_1 = get_token_metadata(&token_1).await?;
-        let metadata_2 = get_token_metadata(&token_2).await?;
-        let token_name_1 = markdown::escape(&metadata_1.name);
-        let token_name_2 = markdown::escape(&metadata_2.name);
 
         for bot in xeon.bots() {
             let bot_id = bot.id();
@@ -538,32 +531,12 @@ impl FtBuybotModule {
                     if !subscriber.enabled {
                         continue;
                     }
-                    let (
-                        token_main,
-                        token_other,
-                        amount_main,
-                        amount_other,
-                        token_name_main,
-                        token_name_other,
-                    ) = if possible_chats_1.contains(&chat_id) {
-                        (
-                            token_id_1.clone(),
-                            token_id_2.clone(),
-                            amount_1,
-                            amount_2,
-                            token_name_1.clone(),
-                            token_name_2.clone(),
-                        )
-                    } else {
-                        (
-                            token_id_2.clone(),
-                            token_id_1.clone(),
-                            amount_2,
-                            amount_1,
-                            token_name_2.clone(),
-                            token_name_1.clone(),
-                        )
-                    };
+                    let (token_main, token_other, amount_main, amount_other) =
+                        if possible_chats_1.contains(&chat_id) {
+                            (token_id_1.clone(), token_id_2.clone(), amount_1, amount_2)
+                        } else {
+                            (token_id_2.clone(), token_id_1.clone(), amount_2, amount_1)
+                        };
                     if let Some(subscribed_token) = subscriber
                         .tokens
                         .get(&Token::TokenId(token_main.clone()))
@@ -631,6 +604,16 @@ impl FtBuybotModule {
                                 if bot.reached_notification_limit(chat_id.chat_id()).await {
                                     return Ok(());
                                 }
+                                let token_name_main = markdown::escape(
+                                    &get_token_metadata(&Token::TokenId(token_main.clone()))
+                                        .await?
+                                        .name,
+                                );
+                                let token_name_other = markdown::escape(
+                                    &get_token_metadata(&Token::TokenId(token_other.clone()))
+                                        .await?
+                                        .name,
+                                );
                                 let links = subscribed_token.links.iter().fold(
                                     String::new(),
                                     |mut buf, (text, url)| {
@@ -746,8 +729,6 @@ impl FtBuybotModule {
         let bot_configs = Arc::clone(&self.bot_configs);
 
         let token = Token::MemeCooking(meme_id);
-        let metadata = get_token_metadata(&token).await?;
-        let token_name = markdown::escape(&metadata.name);
 
         for bot in xeon.bots() {
             let bot_id = bot.id();
@@ -789,7 +770,6 @@ impl FtBuybotModule {
                         let xeon = Arc::clone(&self.xeon);
                         let token = token.clone();
                         let trader = trader.clone();
-                        let token_name = token_name.clone();
                         tokio::spawn(async move {
                             let res: Result<(), anyhow::Error> = async {
                                 let Some(bot) = xeon.bot(&bot_id) else {
@@ -798,6 +778,8 @@ impl FtBuybotModule {
                                 if bot.reached_notification_limit(chat_id.chat_id()).await {
                                     return Ok(());
                                 }
+                                let token_name =
+                                    markdown::escape(&get_token_metadata(&token).await?.name);
                                 let links = subscribed_token.links.iter().fold(
                                     String::new(),
                                     |mut buf, (text, url)| {
