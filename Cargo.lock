@@ -4779,7 +4779,6 @@ dependencies = [
  "itertools 0.14.0",
  "log",
  "serde",
- "serde_json",
  "tearbot-common",
  "tokio",
 ]
@@ -5524,7 +5523,6 @@ dependencies = [
  "itertools 0.14.0",
  "log",
  "serde",
- "serde_json",
  "tearbot-common",
  "tokio",
 ]
@@ -5542,7 +5540,6 @@ dependencies = [
  "itertools 0.14.0",
  "log",
  "serde",
- "serde_json",
  "tearbot-common",
 ]
 
@@ -9924,6 +9921,7 @@ dependencies = [
  "near-gas",
  "near-jsonrpc-primitives",
  "near-min-api",
+ "near-openapi-types",
  "near-primitives",
  "near-token",
  "new-token-indexer",
@@ -10802,7 +10800,6 @@ dependencies = [
  "log",
  "regex",
  "serde",
- "serde_json",
  "tearbot-common",
  "tokio",
 ]

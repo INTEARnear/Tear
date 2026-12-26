@@ -290,14 +290,6 @@ impl XeonBotModule for TipBotModule {
         "TipBot"
     }
 
-    fn supports_migration(&self) -> bool {
-        false
-    }
-
-    fn supports_pause(&self) -> bool {
-        false
-    }
-
     async fn handle_message(
         &self,
         bot: &BotData,

@@ -43,6 +43,9 @@ use teloxide::{dispatching::UpdateFilterExt, types::ReplyParameters};
 use teloxide::{payloads::SendAnimationSetters, prelude::PreCheckoutQuery};
 use tokio::sync::RwLock;
 
+use crate::bot_commands::{
+    ConnectedAccounts, ConnectedNearAccount, MessageCommand, PaymentReference, TgCommand,
+};
 use crate::near_utils::FtBalance;
 use crate::utils::chat::ChatPermissionLevel;
 use crate::utils::markdownv2;
@@ -51,12 +54,6 @@ use crate::utils::store::PersistentCachedStore;
 use crate::utils::tokens::{StringifiedBalance, WRAP_NEAR};
 use crate::utils::{NETWORK_CONFIG, UserInChat, format_duration};
 use crate::xeon::XeonState;
-use crate::{
-    bot_commands::{
-        ConnectedAccounts, ConnectedNearAccount, MessageCommand, PaymentReference, TgCommand,
-    },
-    utils::store::PersistentUncachedStore,
-};
 
 macro_rules! attach_thread_id {
     ($request: expr, $chat_id: expr) => {{
@@ -135,7 +132,6 @@ pub struct BotData {
     animation_file_id_cache: PersistentCachedStore<String, FileId>,
     audio_file_id_cache: PersistentCachedStore<String, FileId>,
     callback_data_cache: PersistentCachedStore<String, String>,
-    global_callback_data_storage: PersistentUncachedStore<String, String>,
     message_commands: PersistentCachedStore<UserInChat, MessageCommand>,
     messages_sent_in_5m: Arc<DashMap<ChatId, AtomicUsize>>,
     messages_sent_in_1h: Arc<DashMap<ChatId, AtomicUsize>>,
@@ -255,11 +251,6 @@ impl BotData {
             callback_data_cache: PersistentCachedStore::new(
                 db.clone(),
                 &format!("bot{bot_id}_callback_data_cache"),
-            )
-            .await?,
-            global_callback_data_storage: PersistentUncachedStore::new(
-                db.clone(),
-                "global_callback_data_storage",
             )
             .await?,
             message_commands: PersistentCachedStore::new(
@@ -1217,18 +1208,6 @@ impl BotData {
         Ok(b58)
     }
 
-    pub async fn create_global_hash_reference(
-        &self,
-        data: String,
-    ) -> Result<String, anyhow::Error> {
-        let hash = CryptoHash::hash_bytes(data.as_bytes());
-        let b58 = format!("{hash}");
-        self.global_callback_data_storage
-            .insert_or_update(hash.to_string(), data)
-            .await?;
-        Ok(b58)
-    }
-
     pub async fn to_callback_data(
         &self,
         data: &TgCommand,
@@ -1247,23 +1226,9 @@ impl BotData {
             .expect("Error creating payment payload")
     }
 
-    pub async fn to_migration_data(&self, data: &MigrationData) -> String {
-        let data = serde_json::to_string(data).unwrap();
-        self.create_global_hash_reference(data)
-            .await
-            .expect("Error creating migration data")
-    }
-
     pub async fn get_hash_reference(&self, b58: &str) -> Option<String> {
         let hash: CryptoHash = b58.parse().ok()?;
         self.callback_data_cache.get(&hash.to_string()).await
-    }
-
-    pub async fn get_global_hash_reference(&self, b58: &str) -> Option<String> {
-        let hash: CryptoHash = b58.parse().ok()?;
-        self.global_callback_data_storage
-            .get(&hash.to_string())
-            .await
     }
 
     /// `chat_id` is `None` for buttons of inline messages, Telegram doesn't say where those are.
@@ -1302,14 +1267,6 @@ impl BotData {
             .get_hash_reference(b58)
             .await
             .ok_or_else(|| anyhow::anyhow!("Payment callback cannot be restored"))?;
-        Ok(serde_json::from_str(&data)?)
-    }
-
-    pub async fn parse_migration_data(&self, b58: &str) -> Result<MigrationData, anyhow::Error> {
-        let data = self
-            .get_global_hash_reference(b58)
-            .await
-            .ok_or_else(|| anyhow::anyhow!("Migration data cannot be restored"))?;
         Ok(serde_json::from_str(&data)?)
     }
 
@@ -1664,12 +1621,6 @@ impl BotData {
     pub fn id(&self) -> UserId {
         self.bot_id
     }
-}
-
-#[derive(Serialize, Deserialize, Debug)]
-pub struct MigrationData {
-    pub settings: HashMap<String, serde_json::Value>,
-    pub chat_id: NotificationDestination,
 }
 
 /// Who can press a button, and where. It's a part of what callback data is a hash of, so everyone

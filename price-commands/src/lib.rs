@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use itertools::{Itertools, izip};
 use serde::{Deserialize, Serialize};
 use tearbot_common::teloxide::prelude::Requester;
-use tearbot_common::tgbot::{Attachment, NotificationDestination};
+use tearbot_common::tgbot::Attachment;
 use tearbot_common::utils::apis::search_token;
 use tearbot_common::utils::intear_api::INTEAR_API_URL;
 use tearbot_common::utils::requests::get_reqwest_client;
@@ -62,94 +62,6 @@ impl PriceCommandsModule {
 impl XeonBotModule for PriceCommandsModule {
     fn name(&self) -> &'static str {
         "Price Commands"
-    }
-
-    fn supports_migration(&self) -> bool {
-        true
-    }
-
-    async fn export_settings(
-        &self,
-        bot_id: UserId,
-        chat_id: NotificationDestination,
-    ) -> Result<serde_json::Value, anyhow::Error> {
-        let chat_config = if let Some(bot_config) = self.bot_configs.get(&bot_id) {
-            if let Some(chat_config) = bot_config.chat_configs.get(&chat_id.chat_id()).await {
-                chat_config
-            } else {
-                return Ok(serde_json::Value::Null);
-            }
-        } else {
-            return Ok(serde_json::Value::Null);
-        };
-        Ok(serde_json::to_value(chat_config)?)
-    }
-
-    async fn import_settings(
-        &self,
-        bot_id: UserId,
-        chat_id: NotificationDestination,
-        settings: serde_json::Value,
-    ) -> Result<(), anyhow::Error> {
-        let chat_config = serde_json::from_value(settings)?;
-        if let Some(bot_config) = self.bot_configs.get(&bot_id) {
-            if let Some(config) = bot_config.chat_configs.get(&chat_id).await {
-                log::warn!("Chat config already exists, overwriting: {config:?}");
-            }
-            bot_config
-                .chat_configs
-                .insert_or_update(chat_id.chat_id(), chat_config)
-                .await?;
-        }
-        Ok(())
-    }
-
-    fn supports_pause(&self) -> bool {
-        true
-    }
-
-    async fn pause(
-        &self,
-        bot_id: UserId,
-        chat_id: NotificationDestination,
-    ) -> Result<(), anyhow::Error> {
-        if let Some(bot_config) = self.bot_configs.get(&bot_id)
-            && let Some(config) = bot_config.chat_configs.get(&chat_id).await
-        {
-            bot_config
-                .chat_configs
-                .insert_or_update(
-                    chat_id.chat_id(),
-                    PriceCommandsChatConfig {
-                        enabled: false,
-                        ..config.clone()
-                    },
-                )
-                .await?;
-        }
-        Ok(())
-    }
-
-    async fn resume(
-        &self,
-        bot_id: UserId,
-        chat_id: NotificationDestination,
-    ) -> Result<(), anyhow::Error> {
-        if let Some(bot_config) = self.bot_configs.get(&bot_id)
-            && let Some(chat_config) = bot_config.chat_configs.get(&chat_id).await
-        {
-            bot_config
-                .chat_configs
-                .insert_or_update(
-                    chat_id.chat_id(),
-                    PriceCommandsChatConfig {
-                        enabled: true,
-                        ..chat_config.clone()
-                    },
-                )
-                .await?;
-        }
-        Ok(())
     }
 
     async fn handle_message(

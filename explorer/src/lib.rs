@@ -122,14 +122,6 @@ impl XeonBotModule for ExplorerModule {
         Ok(())
     }
 
-    fn supports_migration(&self) -> bool {
-        false
-    }
-
-    fn supports_pause(&self) -> bool {
-        false
-    }
-
     async fn handle_inline_query(
         &self,
         bot: &BotData,

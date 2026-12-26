@@ -36,7 +36,7 @@ use teloxide::{
 
 use crate::{
     near_utils::FtBalance,
-    tgbot::{Attachment, MigrationData, NotificationDestination},
+    tgbot::{Attachment, NotificationDestination},
     utils::{
         chat::ChatPermissionLevel,
         tokens::{format_near_amount, format_near_amount_without_price},
@@ -535,8 +535,6 @@ pub enum TgCommand {
     HouseOfStakeSetVoteAmount(NotificationDestination),
     #[cfg(feature = "house-of-stake-module")]
     HouseOfStakeSetVoteAmountConfirm(NotificationDestination, FtBalance),
-    MigrateToNewBot(NotificationDestination),
-    MigrateConfirm(MigrationData),
     ReferralDashboard,
     ReferralWithdraw,
     OpenAccountConnectionMenu,

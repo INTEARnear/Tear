@@ -6,7 +6,6 @@ use std::time::Duration;
 use std::{collections::HashMap, sync::Arc};
 
 use crate::bot_commands::PoolId;
-use crate::tgbot::NotificationDestination;
 use crate::{
     bot_commands::{MessageCommand, PaymentReference},
     indexer_events::IndexerEventHandler,
@@ -560,49 +559,6 @@ pub trait XeonBotModule: Send + Sync + 'static {
         payment: PaymentReference,
     ) -> Result<(), anyhow::Error> {
         Ok(())
-    }
-
-    /// If true, implement `export_settings` and `import_settings` methods
-    fn supports_migration(&self) -> bool;
-
-    #[allow(unused_variables)]
-    async fn export_settings(
-        &self,
-        bot_id: UserId,
-        chat_id: NotificationDestination,
-    ) -> Result<serde_json::Value, anyhow::Error> {
-        unimplemented!("supports_migration is true, but export_settings is not implemented")
-    }
-
-    #[allow(unused_variables)]
-    async fn import_settings(
-        &self,
-        bot_id: UserId,
-        chat_id: NotificationDestination,
-        settings: serde_json::Value,
-    ) -> Result<(), anyhow::Error> {
-        unimplemented!("supports_migration is true, but import_settings is not implemented")
-    }
-
-    /// If true, implement `pause` and `resume` methods
-    fn supports_pause(&self) -> bool;
-
-    #[allow(unused_variables)]
-    async fn pause(
-        &self,
-        bot_id: UserId,
-        chat_id: NotificationDestination,
-    ) -> Result<(), anyhow::Error> {
-        unimplemented!("supports_pause is true, but pause is not implemented")
-    }
-
-    #[allow(unused_variables)]
-    async fn resume(
-        &self,
-        bot_id: UserId,
-        chat_id: NotificationDestination,
-    ) -> Result<(), anyhow::Error> {
-        unimplemented!("supports_pause is true, but resume is not implemented")
     }
 
     #[allow(unused_variables)]

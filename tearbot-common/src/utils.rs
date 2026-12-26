@@ -11,6 +11,7 @@ pub mod requests;
 pub mod rpc;
 pub mod store;
 pub mod tokens;
+pub mod transfer;
 
 use std::time::Duration;
 

@@ -1095,14 +1095,6 @@ impl XeonBotModule for RaidBotModule {
         "RaidBot"
     }
 
-    fn supports_migration(&self) -> bool {
-        false
-    }
-
-    fn supports_pause(&self) -> bool {
-        false
-    }
-
     async fn start(&self) -> Result<(), anyhow::Error> {
         let raid_participation = Arc::clone(&self.raid_participation);
 
