@@ -905,12 +905,14 @@ impl RaidBotModule {
                                     state.repost_interval.map(|interval| now + interval);
 
                                 let mut heap = update_heap.write().await;
-                                heap.push(ScheduledUpdate {
-                                    bot_id,
-                                    key: key.clone(),
-                                    time: next_stats_update,
-                                    update_type: UpdateType::StatsUpdate,
-                                });
+                                if needs_stats_update {
+                                    heap.push(ScheduledUpdate {
+                                        bot_id,
+                                        key: key.clone(),
+                                        time: next_stats_update,
+                                        update_type: UpdateType::StatsUpdate,
+                                    });
+                                }
                                 if let Some(repost_time) = next_repost {
                                     heap.push(ScheduledUpdate {
                                         bot_id,
@@ -934,14 +936,14 @@ impl RaidBotModule {
                                     )
                                     .await;
 
-                                let next_stats_update = now + chrono::Duration::seconds(30);
-
-                                update_heap.write().await.push(ScheduledUpdate {
-                                    bot_id,
-                                    key: key.clone(),
-                                    time: next_stats_update,
-                                    update_type: UpdateType::StatsUpdate,
-                                });
+                                if needs_stats_update {
+                                    update_heap.write().await.push(ScheduledUpdate {
+                                        bot_id,
+                                        key: key.clone(),
+                                        time: now + chrono::Duration::seconds(30),
+                                        update_type: UpdateType::StatsUpdate,
+                                    });
+                                }
                             }
                         }
                     } else if needs_stats_update {

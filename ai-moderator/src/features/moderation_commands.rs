@@ -1,4 +1,4 @@
-use chrono::Utc;
+use chrono::{TimeDelta, Utc};
 use std::time::Duration;
 use tearbot_common::{
     bot_commands::TgCommand, teloxide::{
@@ -228,12 +228,37 @@ async fn handle_mute_command(
     };
 
     let mut successfully_muted = Vec::new();
-    let duration = if let Some(duration_str) = text.strip_prefix("/mute ") {
-        parse_duration(duration_str)
-    } else {
+    let duration_text = text.split_whitespace().skip(1).collect::<String>();
+    let duration = if duration_text.is_empty() {
         None
+    } else if let Some(duration) = parse_duration(&duration_text)
+        // Telegram mutes forever if it's for less
+        .filter(|duration| *duration >= Duration::from_secs(30))
+    {
+        Some(duration)
+    } else {
+        let response = bot
+            .bot()
+            .send_message(
+                chat_id,
+                "Invalid duration, it should be at least 30 seconds\\. Examples: `/mute 30m`, `/mute 1d 12h`",
+            )
+            .parse_mode(ParseMode::MarkdownV2)
+            .reply_parameters(ReplyParameters {
+                message_id: message.id,
+                ..Default::default()
+            })
+            .await?;
+        bot.schedule_message_autodeletion(
+            chat_id,
+            response.id,
+            Utc::now() + Duration::from_secs(10),
+        )
+        .await?;
+        return Ok(());
     };
-    let until_date = duration.map(|t| Utc::now() + t);
+    let until_date = duration
+        .and_then(|duration| Utc::now().checked_add_signed(TimeDelta::from_std(duration).ok()?));
 
     for (user_id, target_message_id) in mute_targets {
         if let Some(target_message_id) = target_message_id {
@@ -251,7 +276,6 @@ async fn handle_mute_command(
                 successfully_muted.push(user_id);
             }
         } else {
-            let _ = bot.bot().delete_message(chat_id, message.id).await;
             if let Err(err) = bot
                 .bot()
                 .restrict_chat_member(chat_id, user_id, ChatPermissions::empty())

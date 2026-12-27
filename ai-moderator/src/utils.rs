@@ -260,23 +260,21 @@ pub async fn get_message_rating(
         let text_to_check = message_text.to_lowercase();
         for blocked_word in &config.word_blocklist {
             let blocked_word_lower = blocked_word.to_lowercase();
-            if text_to_check.contains(&blocked_word_lower) {
-                let is_whole_word = text_to_check
-                    .split(|c: char| !c.is_alphabetic())
-                    .any(|word| word == blocked_word_lower);
-                if is_whole_word {
-                    return MessageRating::Ok {
-                        judgement: ModerationJudgement::JustMute(Some(Duration::from_secs(
-                            60 * 60,
-                        ))),
-                        reasoning: format!(
-                            "This message contains a blocked word: '{}'",
-                            blocked_word
-                        ),
-                        message_text,
-                        image_jpeg: None,
-                    };
-                }
+            let is_whole_word =
+                text_to_check
+                    .match_indices(&blocked_word_lower)
+                    .any(|(start, blocked)| {
+                        !text_to_check[..start].ends_with(char::is_alphabetic)
+                            && !text_to_check[start + blocked.len()..]
+                                .starts_with(char::is_alphabetic)
+                    });
+            if is_whole_word {
+                return MessageRating::Ok {
+                    judgement: ModerationJudgement::JustMute(Some(Duration::from_secs(60 * 60))),
+                    reasoning: format!("This message contains a blocked word: '{blocked_word}'"),
+                    message_text,
+                    image_jpeg: None,
+                };
             }
         }
     }
