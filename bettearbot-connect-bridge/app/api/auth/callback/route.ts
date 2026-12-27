@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
 
     const userData: XUserResponse = await userResponse.json();
 
-    saveXConnection(session.userId, userData.data.id);
+    await saveXConnection(session.userId, userData.data.id);
 
     const response = NextResponse.redirect(
       process.env.ENV === 'production' ? 'https://connect.intea.rs/' : 'http://localhost:3000/'

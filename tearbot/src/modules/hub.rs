@@ -36,7 +36,6 @@ use tearbot_common::{
         UsersByXAccount, XId,
     },
     mongodb::bson::DateTime,
-    near_utils::dec_format,
     teloxide::{
         prelude::{ChatId, Message, Requester, UserId},
         types::{
@@ -66,6 +65,7 @@ use tearbot_common::{
     utils::{SLIME_USER_ID, apis::get_x_username, tokens::MEME_COOKING_CONTRACT_ID},
     xeon::Resource,
 };
+use tokio::sync::Mutex;
 
 const CANCEL_TEXT: &str = "Cancel";
 
@@ -74,6 +74,8 @@ pub struct HubModule {
     users_first_interaction: PersistentCachedStore<UserId, DateTime>,
     referral_notifications: Arc<HashMap<UserId, PersistentCachedStore<UserId, bool>>>,
     connected_accounts: Arc<PersistentCachedStore<UserId, ConnectedAccounts>>,
+    /// When each user's link to connect.intea.rs expires
+    open_connect_links: Arc<Mutex<HashMap<UserId, chrono::DateTime<Utc>>>>,
 }
 
 impl HubModule {
@@ -106,6 +108,7 @@ impl HubModule {
                     .await
                     .expect("Failed to create connected_accounts store"),
             ),
+            open_connect_links: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 }
@@ -189,243 +192,169 @@ impl XeonBotModule for HubModule {
             .await;
 
         let connected_accounts_clone = Arc::clone(&self.connected_accounts);
+        let open_connect_links_clone = Arc::clone(&self.open_connect_links);
         let xeon_clone = Arc::clone(&self.xeon);
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(Duration::from_secs(5)).await;
-                let connection_host = match std::env::var("CONNECTION_HOST") {
-                    Ok(host) => host,
-                    Err(_) => {
-                        log::warn!("CONNECTION_HOST not set, skipping connection refresh");
+                let users_with_open_links = {
+                    let mut open_connect_links = open_connect_links_clone.lock().await;
+                    let users = open_connect_links.keys().copied().collect::<Vec<_>>();
+                    // They're still checked once after it expires
+                    open_connect_links.retain(|_, expires_at| *expires_at > Utc::now());
+                    users
+                };
+                let main_bot_id = xeon_clone
+                    .bots()
+                    .iter()
+                    .find(|bot| bot.bot_type() == BotType::Main)
+                    .map(|bot| bot.id());
+
+                for user_id in users_with_open_links {
+                    let bridge_connection = match get_bridge_connection(user_id).await {
+                        Ok(bridge_connection) => bridge_connection,
+                        Err(err) => {
+                            log::warn!("Failed to get connections of user {user_id}: {err:?}");
+                            continue;
+                        }
+                    };
+                    if !bridge_connection.is_known {
                         continue;
                     }
-                };
-                let connection_key = match std::env::var("CONNECTION_KEY")
-                    .ok()
-                    .and_then(|key| key.parse::<SecretKey>().ok())
-                {
-                    Some(key) => key,
-                    None => {
-                        log::warn!(
-                            "CONNECTION_KEY not set or invalid, skipping connection refresh"
-                        );
-                        continue;
-                    }
-                };
-                let timestamp = Utc::now().timestamp_millis();
-                let signature = connection_key.sign(format!("get_all,{timestamp}").as_bytes());
-                let request = get_reqwest_client()
-                    .get(format!(
-                        "{}/api/get-all",
-                        connection_host.trim_end_matches('/')
-                    ))
-                    .header("X-Timestamp", timestamp)
-                    .header("X-Signature", signature.to_string());
 
-                #[derive(Deserialize)]
-                struct BridgeAllUserResponse {
-                    #[serde(with = "dec_format")]
-                    user_id: u64,
-                    x: Option<String>,
-                    near: Option<AccountId>,
-                }
+                    let mut connected = connected_accounts_clone
+                        .get(&user_id)
+                        .await
+                        .unwrap_or_default();
 
-                match request.send().await {
-                    Ok(response) => {
-                        if response.status().is_success() {
-                            match response.json::<Vec<BridgeAllUserResponse>>().await {
-                                Ok(bridge_responses) => {
-                                    let main_bot_id = xeon_clone
-                                        .bots()
-                                        .iter()
-                                        .find(|bot| bot.bot_type() == BotType::Main)
-                                        .map(|bot| bot.id());
+                    let mut x_changed = false;
+                    let mut near_disconnected = false;
 
-                                    for bridge_response in bridge_responses {
-                                        let user_id = UserId(bridge_response.user_id);
-
-                                        let mut connected = connected_accounts_clone
-                                            .get(&user_id)
-                                            .await
-                                            .unwrap_or_default();
-
-                                        let mut x_changed = false;
-                                        let mut near_disconnected = false;
-
-                                        if let Some(x_user_id) = bridge_response.x {
-                                            let new_x = Some(XId(x_user_id.clone()));
-                                            if connected.x != new_x {
-                                                x_changed = true;
-                                                connected.x = new_x;
-                                            }
-                                        } else {
-                                            if connected.x.is_some() {
-                                                x_changed = true;
-                                                connected.x = None;
-                                            }
-                                        }
-
-                                        let bridge_near =
-                                            bridge_response.near.map(ConnectedNearAccount);
-                                        if bridge_near.is_none() && connected.near.is_some() {
-                                            near_disconnected = true;
-                                            connected.near = None;
-                                        }
-                                        let new_unconfirmed_near = bridge_near.filter(|account| {
-                                            connected.near.as_ref() != Some(account)
-                                        });
-                                        let unconfirmed_near_changed =
-                                            connected.unconfirmed_near != new_unconfirmed_near;
-
-                                        if x_changed
-                                            || near_disconnected
-                                            || unconfirmed_near_changed
-                                        {
-                                            if let Err(e) = connected_accounts_clone
-                                                .edit(
-                                                    user_id,
-                                                    |saved| {
-                                                        if x_changed {
-                                                            saved.x = connected.x.clone();
-                                                        }
-                                                        if near_disconnected {
-                                                            saved.near = None;
-                                                        }
-                                                        if unconfirmed_near_changed {
-                                                            saved.unconfirmed_near =
-                                                                new_unconfirmed_near.clone();
-                                                        }
-                                                    },
-                                                    Some(ConnectedAccounts::default()),
-                                                )
-                                                .await
-                                            {
-                                                log::warn!(
-                                                    "Failed to update connections for user {}: {e:?}",
-                                                    user_id
-                                                );
-                                                continue;
-                                            }
-
-                                            if unconfirmed_near_changed
-                                                && let Some(ConnectedNearAccount(account_id)) =
-                                                    new_unconfirmed_near
-                                                && let Some(bot_id) = main_bot_id
-                                            {
-                                                let xeon = Arc::clone(&xeon_clone);
-                                                tokio::spawn(async move {
-                                                    if let Some(bot) = xeon.bot(&bot_id)
-                                                        && let Err(err) =
-                                                            ask_to_confirm_near_account(
-                                                                &bot, user_id, account_id,
-                                                            )
-                                                            .await
-                                                    {
-                                                        log::warn!(
-                                                            "Failed to ask {user_id} to confirm their NEAR account: {err:?}"
-                                                        );
-                                                    }
-                                                });
-                                            }
-
-                                            if let Some(bot_id) = main_bot_id {
-                                                if let Some(bot) = xeon_clone.bot(&bot_id) {
-                                                    let mut changes = Vec::new();
-                                                    let mut errors = Vec::new();
-
-                                                    if x_changed {
-                                                        if let Some(x_id) = &connected.x {
-                                                            match get_x_username(x_id.0.clone())
-                                                                .await
-                                                            {
-                                                                Ok(x_username) => {
-                                                                    changes.push(format!(
-                                                                        "X: x\\.com/{}",
-                                                                        markdown::escape(
-                                                                            &x_username
-                                                                        )
-                                                                    ));
-                                                                }
-                                                                Err(e) => {
-                                                                    log::warn!(
-                                                                        "Failed to fetch X username: {e:?}"
-                                                                    );
-                                                                    errors.push(format!(
-                                                                        "X: {}",
-                                                                        markdown::escape(
-                                                                            &e.to_string()
-                                                                        )
-                                                                    ));
-                                                                }
-                                                            }
-                                                        } else {
-                                                            changes.push(
-                                                                "X: Disconnected".to_string(),
-                                                            );
-                                                        }
-                                                    }
-
-                                                    if near_disconnected {
-                                                        changes
-                                                            .push("NEAR: Disconnected".to_string());
-                                                    }
-
-                                                    if !changes.is_empty() || !errors.is_empty() {
-                                                        let mut message =
-                                                            "Your connected accounts have been updated:\n"
-                                                                .to_string();
-                                                        for change in changes {
-                                                            message.push_str(&format!(
-                                                                "• {}\n",
-                                                                change
-                                                            ));
-                                                        }
-                                                        if !errors.is_empty() {
-                                                            message.push_str("\n⚠️ Errors:\n");
-                                                            for error in errors {
-                                                                message.push_str(&format!(
-                                                                    "• {}\n",
-                                                                    error
-                                                                ));
-                                                            }
-                                                        }
-
-                                                        let reply_markup =
-                                                            InlineKeyboardMarkup::new(
-                                                                Vec::<Vec<_>>::new(),
-                                                            );
-                                                        if let Err(e) = bot
-                                                            .send_text_message(
-                                                                ChatId(user_id.0 as i64).into(),
-                                                                message,
-                                                                reply_markup,
-                                                            )
-                                                            .await
-                                                        {
-                                                            log::warn!(
-                                                                "Failed to send connection update notification to user {}: {e:?}",
-                                                                user_id
-                                                            );
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Err(e) => {
-                                    log::warn!("Error parsing response from auth service: {e:?}");
-                                }
-                            }
-                        } else {
-                            log::warn!(
-                                "Error getting response from auth service: HTTP {}",
-                                response.status()
-                            );
+                    if let Some(x_user_id) = bridge_connection.x {
+                        let new_x = Some(XId(x_user_id.clone()));
+                        if connected.x != new_x {
+                            x_changed = true;
+                            connected.x = new_x;
+                        }
+                    } else {
+                        if connected.x.is_some() {
+                            x_changed = true;
+                            connected.x = None;
                         }
                     }
-                    Err(e) => {
-                        log::warn!("Error requesting connection refresh: {e:?}");
+
+                    let bridge_near = bridge_connection.near.map(ConnectedNearAccount);
+                    if bridge_near.is_none() && connected.near.is_some() {
+                        near_disconnected = true;
+                        connected.near = None;
+                    }
+                    let new_unconfirmed_near =
+                        bridge_near.filter(|account| connected.near.as_ref() != Some(account));
+                    let unconfirmed_near_changed =
+                        connected.unconfirmed_near != new_unconfirmed_near;
+
+                    if x_changed || near_disconnected || unconfirmed_near_changed {
+                        if let Err(e) = connected_accounts_clone
+                            .edit(
+                                user_id,
+                                |saved| {
+                                    if x_changed {
+                                        saved.x = connected.x.clone();
+                                    }
+                                    if near_disconnected {
+                                        saved.near = None;
+                                    }
+                                    if unconfirmed_near_changed {
+                                        saved.unconfirmed_near = new_unconfirmed_near.clone();
+                                    }
+                                },
+                                Some(ConnectedAccounts::default()),
+                            )
+                            .await
+                        {
+                            log::warn!("Failed to update connections for user {}: {e:?}", user_id);
+                            continue;
+                        }
+
+                        if unconfirmed_near_changed
+                            && let Some(ConnectedNearAccount(account_id)) = new_unconfirmed_near
+                            && let Some(bot_id) = main_bot_id
+                        {
+                            let xeon = Arc::clone(&xeon_clone);
+                            tokio::spawn(async move {
+                                if let Some(bot) = xeon.bot(&bot_id)
+                                    && let Err(err) =
+                                        ask_to_confirm_near_account(&bot, user_id, account_id).await
+                                {
+                                    log::warn!(
+                                        "Failed to ask {user_id} to confirm their NEAR account: {err:?}"
+                                    );
+                                }
+                            });
+                        }
+
+                        if let Some(bot_id) = main_bot_id {
+                            if let Some(bot) = xeon_clone.bot(&bot_id) {
+                                let mut changes = Vec::new();
+                                let mut errors = Vec::new();
+
+                                if x_changed {
+                                    if let Some(x_id) = &connected.x {
+                                        match get_x_username(x_id.0.clone()).await {
+                                            Ok(x_username) => {
+                                                changes.push(format!(
+                                                    "X: x\\.com/{}",
+                                                    markdown::escape(&x_username)
+                                                ));
+                                            }
+                                            Err(e) => {
+                                                log::warn!("Failed to fetch X username: {e:?}");
+                                                errors.push(format!(
+                                                    "X: {}",
+                                                    markdown::escape(&e.to_string())
+                                                ));
+                                            }
+                                        }
+                                    } else {
+                                        changes.push("X: Disconnected".to_string());
+                                    }
+                                }
+
+                                if near_disconnected {
+                                    changes.push("NEAR: Disconnected".to_string());
+                                }
+
+                                if !changes.is_empty() || !errors.is_empty() {
+                                    let mut message =
+                                        "Your connected accounts have been updated:\n".to_string();
+                                    for change in changes {
+                                        message.push_str(&format!("• {}\n", change));
+                                    }
+                                    if !errors.is_empty() {
+                                        message.push_str("\n⚠️ Errors:\n");
+                                        for error in errors {
+                                            message.push_str(&format!("• {}\n", error));
+                                        }
+                                    }
+
+                                    let reply_markup =
+                                        InlineKeyboardMarkup::new(Vec::<Vec<_>>::new());
+                                    if let Err(e) = bot
+                                        .send_text_message(
+                                            ChatId(user_id.0 as i64).into(),
+                                            message,
+                                            reply_markup,
+                                        )
+                                        .await
+                                    {
+                                        log::warn!(
+                                            "Failed to send connection update notification to user {}: {e:?}",
+                                            user_id
+                                        );
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2970,6 +2899,10 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                 context.to_callback_data(&TgCommand::OpenMainMenu).await,
             )],
         ]);
+        self.open_connect_links
+            .lock()
+            .await
+            .insert(context.user_id(), link_expires_at);
         let reply_markup = InlineKeyboardMarkup::new(buttons);
         context.edit_or_send(message, reply_markup).await?;
         Ok(())
@@ -3216,6 +3149,36 @@ async fn ask_to_confirm_near_account(
     bot.send_text_message(ChatId(user_id.0 as i64).into(), message, reply_markup)
         .await?;
     Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BridgeConnection {
+    /// If the user has ever connected an account on the site
+    is_known: bool,
+    x: Option<String>,
+    near: Option<AccountId>,
+}
+
+async fn get_bridge_connection(user_id: UserId) -> Result<BridgeConnection, anyhow::Error> {
+    let connection_host = std::env::var("CONNECTION_HOST")?;
+    Ok(get_reqwest_client()
+        .get(format!(
+            "{}/api/user",
+            connection_host.trim_end_matches('/')
+        ))
+        .header(
+            "Cookie",
+            format!(
+                "session={}",
+                connection_token(user_id, "", Utc::now() + TimeDelta::hours(1))
+            ),
+        )
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?)
 }
 
 /// What connect.intea.rs takes to act for the user until `expires_at`, signed with `CONNECTION_KEY`

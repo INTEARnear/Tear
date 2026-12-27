@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    saveNearConnection(session.userId, accountId);
+    await saveNearConnection(session.userId, accountId);
 
     return NextResponse.json({ success: true, accountId });
   } catch (error) {

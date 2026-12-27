@@ -17,9 +17,9 @@ export async function POST(request: NextRequest) {
     }
 
     if (type === 'x') {
-      deleteXConnection(session.userId);
+      await deleteXConnection(session.userId);
     } else if (type === 'near') {
-      deleteNearConnection(session.userId);
+      await deleteNearConnection(session.userId);
     }
 
     return NextResponse.json({ success: true });

@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     }
 
     const id = nanoid();
-    savePnlRecord({
+    await savePnlRecord({
       id,
       timestamp,
       address,
@@ -50,11 +50,13 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get('id');
 
-  if (!id) {
-    return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+  // It's a part of the URL that the record is requested from
+  const isNanoid = id && /^[\w-]{21}$/.test(id);
+  if (!isNanoid) {
+    return NextResponse.json({ error: 'Missing or invalid id' }, { status: 400 });
   }
 
-  const record = getPnlRecord(id);
+  const record = await getPnlRecord(id);
   if (!record) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
