@@ -18,10 +18,14 @@ use intear_events::events::{
 };
 
 mod inindexer_backend;
+mod mongodb_storage;
 
-pub async fn start_stream(state: std::sync::Arc<crate::xeon::XeonState>) {
+/// Returns the task of the mainnet indexer, which only finishes if it fails
+pub async fn start_stream(
+    state: std::sync::Arc<crate::xeon::XeonState>,
+) -> Result<tokio::task::JoinHandle<()>, anyhow::Error> {
     let (tx, mut rx) = tokio::sync::mpsc::channel(1000);
-    inindexer_backend::start_indexers(tx).await;
+    let mainnet_indexer = inindexer_backend::start_indexers(tx, state.db()).await?;
 
     tokio::spawn(async move {
         let status_ping_url = std::env::var("STATUS_PING_URL").ok();
@@ -69,6 +73,7 @@ pub async fn start_stream(state: std::sync::Arc<crate::xeon::XeonState>) {
             }
         }
     });
+    Ok(mainnet_indexer)
 }
 
 #[derive(Debug)]

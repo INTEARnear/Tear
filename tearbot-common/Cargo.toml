@@ -30,7 +30,7 @@ teloxide = { workspace = true, features = [
 tokio = { workspace = true, features = ["sync", "time"] }
 tokio-stream = { workspace = true }
 near-primitives = { workspace = true }
-inindexer = { workspace = true, features = ["teardata", "redb"] }
+inindexer = { workspace = true, features = ["teardata"] }
 nft-indexer = { git = "https://github.com/INTEARnear/nft-indexer" }
 ft-indexer = { git = "https://github.com/INTEARnear/ft-indexer" }
 potlock-indexer = { git = "https://github.com/INTEARnear/potlock-indexer" }

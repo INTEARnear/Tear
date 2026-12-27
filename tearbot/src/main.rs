@@ -350,9 +350,9 @@ fn main() -> Result<(), anyhow::Error> {
 
             info!("Starting XEON");
 
-            tearbot_common::indexer_events::start_stream(xeon.arc_clone_state()).await;
-
-            tokio::time::sleep(Duration::from_secs(u64::MAX)).await;
+            let mainnet_indexer =
+                tearbot_common::indexer_events::start_stream(xeon.arc_clone_state()).await?;
+            mainnet_indexer.await?;
 
             Ok(())
         })

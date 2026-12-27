@@ -8,7 +8,6 @@ use futures_util::{SinkExt, StreamExt};
 use inindexer::multiindexer::{MapError, ParallelJoinIndexers};
 use inindexer::near_indexer_primitives::types::{AccountId, BlockHeight};
 use inindexer::near_utils::{self, FtBalance};
-use inindexer::redb_storage::RedbStorage;
 use inindexer::teardata::TeardataProvider;
 use inindexer::{AutoContinue, BlockRange, IndexerOptions, run_indexer};
 use intear_events::events::{
@@ -32,26 +31,32 @@ use intear_events::events::{
     },
     transactions::{tx_receipt::TxReceiptEvent, tx_transaction::TxTransactionEvent},
 };
-use new_token_indexer::txt_file_storage::TxtFileStorage;
+use mongodb::Database;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_with::DisplayFromStr;
 use tokio::sync::mpsc::Sender;
+use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::Message;
 
 use super::IndexerEvent;
+use super::mongodb_storage::MongodbIndexerStorage;
 use crate::utils::{
     intear_api::{ApiError, INTEAR_API_WEBSOCKET_URL},
     requests::get_reqwest_client,
     rpc::RPC_URLS,
+    store::PersistentCachedStore,
 };
 
 const MAINNET_TEARDATA_URL: &str = "https://mainnet-teardata.intea.rs";
 const TESTNET_TEARDATA_URL: &str = "https://testnet-teardata.intea.rs";
 
 /// Runs the indexers of [all-indexers](https://github.com/INTEARnear/all-indexers) in this
-/// process, sending their events to `tx`
-pub async fn start_indexers(tx: Sender<IndexerEvent>) {
+/// process, sending their events to `tx`. Returns the mainnet one, which only finishes if it fails
+pub async fn start_indexers(
+    tx: Sender<IndexerEvent>,
+    db: Database,
+) -> Result<JoinHandle<()>, anyhow::Error> {
     let rpc_urls = std::env::var("RPC_URL")
         .map(|urls| urls.split(',').map(str::to_string).collect::<Vec<_>>())
         .unwrap_or_default()
@@ -75,12 +80,16 @@ pub async fn start_indexers(tx: Sender<IndexerEvent>) {
         .parallel_join(new_token_indexer::NewTokenIndexer::new(
             MainnetEventSender(tx.clone()),
             near_min_api::RpcClient::new(rpc_urls).with_request_timeout(Duration::from_secs(30)),
-            TxtFileStorage::new("known_tokens.txt").await,
-            TxtFileStorage::new("known_nft_tokens.txt").await,
+            PersistentCachedStore::new(db.clone(), "known_tokens").await?,
+            PersistentCachedStore::new(db.clone(), "known_nft_tokens").await?,
         ));
 
-    let mainnet_options = indexer_options(MAINNET_TEARDATA_URL, "transaction-trees.redb").await;
-    tokio::spawn(async move {
+    let mainnet_options = indexer_options(
+        MAINNET_TEARDATA_URL,
+        MongodbIndexerStorage::new(db.clone(), "mainnet").await?,
+    )
+    .await;
+    let mainnet_task = tokio::spawn(async move {
         run_indexer(
             &mut mainnet_indexer,
             TeardataProvider::mainnet(),
@@ -91,8 +100,11 @@ pub async fn start_indexers(tx: Sender<IndexerEvent>) {
     });
 
     let mut testnet_indexer = log_indexer::LogIndexer(TestnetEventSender(tx.clone()));
-    let testnet_options =
-        indexer_options(TESTNET_TEARDATA_URL, "testnet-transaction-trees.redb").await;
+    let testnet_options = indexer_options(
+        TESTNET_TEARDATA_URL,
+        MongodbIndexerStorage::new(db, "testnet").await?,
+    )
+    .await;
     tokio::spawn(async move {
         run_indexer(
             &mut testnet_indexer,
@@ -103,11 +115,12 @@ pub async fn start_indexers(tx: Sender<IndexerEvent>) {
         .expect("Testnet indexer failed");
     });
     tokio::spawn(stream_prices(tx));
+    Ok(mainnet_task)
 }
 
-/// Continues from the last block saved in `storage_path`, or from the current final block if
-/// there's none
-async fn indexer_options(teardata_url: &str, storage_path: &str) -> IndexerOptions {
+/// Continues from the last block saved in `storage`, or from the current final block if there's
+/// none
+async fn indexer_options(teardata_url: &str, storage: MongodbIndexerStorage) -> IndexerOptions {
     #[derive(Deserialize)]
     struct TeardataStatus {
         final_height: BlockHeight,
@@ -122,7 +135,7 @@ async fn indexer_options(teardata_url: &str, storage_path: &str) -> IndexerOptio
         .await
         .expect("Failed to parse teardata status");
     IndexerOptions {
-        storage: Some(Box::new(RedbStorage::new(storage_path))),
+        storage: Some(Box::new(storage)),
         warm_up_blocks: 100,
         // Ctrl+C would only stop the indexer and leave the bot running without events
         ctrl_c_handler: false,
