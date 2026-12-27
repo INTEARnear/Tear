@@ -799,7 +799,7 @@ CA: `{ca}`
                 "In progress".to_string()
             }
             ExecutionStatusView::Failure(err) => {
-                format!("Failed: {}", markdown::escape(&err.to_string()))
+                format!("Failed: {}", markdown::escape(&shorten(&err.to_string())))
             }
             ExecutionStatusView::SuccessValue(value) => format!(
                 "Success{}",
@@ -808,10 +808,10 @@ CA: `{ca}`
                 } else {
                     format!(
                         ", returned value `{}`",
-                        markdown::escape(&match String::from_utf8(value.clone()) {
-                            Ok(value) => markdown::escape_code(&value),
-                            Err(_) => format!("{value:X?}"),
-                        })
+                        match String::from_utf8(value.clone()) {
+                            Ok(value) => markdown::escape_code(&shorten(&value)),
+                            Err(_) => shorten(&format!("{value:X?}")),
+                        }
                     )
                 }
             ),
@@ -870,7 +870,7 @@ Tx: {tx_links}
                             for action in &signed_tx.actions {
                                 result.push(format!("\\- {}", format_action(action, bot).await));
                             }
-                            result.join("\n")
+                            join_fitting(&result)
                         }
                         TransactionEnvelopeView::Unsigned(external_call) => format!(
                             "\\- External call with {} bytes payload",
@@ -925,7 +925,7 @@ Tx: {tx_links}
                                     result
                                         .push(format!("\\- {}", format_action(action, bot).await));
                                 }
-                                format!("*Actions*:\n{actions}", actions = result.join("\n"))
+                                format!("*Actions*:\n{actions}", actions = join_fitting(&result))
                             }
                             ReceiptEnumView::Data {
                                 data_id: _,
@@ -939,15 +939,15 @@ Tx: {tx_links}
                                         {
                                             format!(
                                                 "```json\n{}\n```",
-                                                markdown::escape_code(
+                                                markdown::escape_code(&shorten(
                                                     &serde_json::to_string_pretty(&json).unwrap()
-                                                )
+                                                ))
                                             )
                                         } else {
-                                            format!("`{}`", markdown::escape_code(&string))
+                                            format!("`{}`", markdown::escape_code(&shorten(&string)))
                                         }
                                     } else {
-                                        format!("{data:X?}")
+                                        markdown::escape(&shorten(&format!("{data:X?}")))
                                     }
                                 } else {
                                     "None".to_string()
@@ -959,7 +959,10 @@ Tx: {tx_links}
                                 }
                             }
                             ReceiptEnumView::GlobalContractDistribution { id, target_shard, already_delivered_shards, .. } => {
-                                format!("*Global contract distribution*: {id:?}, shard {target_shard}, already delivered shards: {already_delivered_shards:?}")
+                                format!(
+                                    "*Global contract distribution*: {}",
+                                    markdown::escape(&format!("{id:?}, shard {target_shard}, already delivered shards: {already_delivered_shards:?}"))
+                                )
                             }
                         },
                     ))
@@ -1009,13 +1012,14 @@ Tx: {tx_links}
                     balance_2.partial_cmp(balance_1).unwrap()
                 })
                 .collect::<Vec<_>>();
-            let mut tokens_balance = String::new();
+            let mut tokens_balance = Vec::new();
             for (token_id, balance, _) in tokens.into_iter() {
-                tokens_balance.push_str(&format!(
-                    "\\- {}\n",
+                tokens_balance.push(format!(
+                    "\\- {}",
                     markdown::escape(&format_tokens(balance, &token_id, Some(bot.xeon())).await),
                 ));
             }
+            let tokens_balance = join_fitting(&tokens_balance);
 
             vec![InlineQueryResult::Article(
                 InlineQueryResultArticle::new(
@@ -1090,11 +1094,39 @@ Tokens:
     }
 }
 
+/// The longest value to show, of a message that can have 4096 characters
+const MAX_VALUE_LENGTH: usize = 700;
+const MAX_LIST_LENGTH: usize = 2500;
+
+fn shorten(value: &str) -> String {
+    match value.char_indices().nth(MAX_VALUE_LENGTH) {
+        Some((end, _)) => format!("{}…", &value[..end]),
+        None => value.to_string(),
+    }
+}
+
+/// The first of `items` that fit in a message, and how many more there are
+fn join_fitting(items: &[String]) -> String {
+    let mut length = 0;
+    let fitting = items
+        .iter()
+        .take_while(|item| {
+            length += item.chars().count();
+            length <= MAX_LIST_LENGTH
+        })
+        .count();
+    let mut list = items[..fitting].join("\n");
+    if fitting < items.len() {
+        list.push_str(&format!("\n\\.\\.\\. and {} more", items.len() - fitting));
+    }
+    list
+}
+
 async fn format_action(action: &ActionView, bot: &BotData) -> String {
     match action {
         ActionView::CreateAccount => "Create this account".to_string(),
         ActionView::DeployContract { code } => {
-            format!("Deploy contract \\({} bytes\\)", code.len())
+            format!("Deploy contract `{}`", code_hash(code))
         }
         ActionView::FunctionCall {
             method_name,
@@ -1114,13 +1146,15 @@ async fn format_action(action: &ActionView, bot: &BotData) -> String {
                 if let Ok(json) = serde_json::from_str::<serde_json::Value>(&string) {
                     format!(
                         "```json\n{}\n```",
-                        markdown::escape_code(&serde_json::to_string_pretty(&json).unwrap())
+                        markdown::escape_code(&shorten(
+                            &serde_json::to_string_pretty(&json).unwrap()
+                        ))
                     )
                 } else {
-                    format!("`{}`", markdown::escape_code(&string))
+                    format!("`{}`", markdown::escape_code(&shorten(&string)))
                 }
             } else {
-                format!("{args:X?}")
+                markdown::escape(&shorten(&format!("{args:X?}")))
             }
         ),
         ActionView::Transfer { deposit } => format!(
@@ -1243,23 +1277,23 @@ async fn format_action(action: &ActionView, bot: &BotData) -> String {
             amount = markdown::escape(&format_near_amount(amount.as_yoctonear(), bot.xeon()).await),
         ),
         ActionView::DeployGlobalContract { code } => {
-            format!("Deploy global contract \\({} bytes\\)", code.len())
+            format!("Deploy global contract `{}`", code_hash(code))
         }
         ActionView::UseGlobalContract { code_hash } => {
             format!("Use global contract `{code_hash}`")
         }
         ActionView::DeployGlobalContractByAccountId { code } => {
-            format!(
-                "Deploy global contract by account id \\({} bytes\\)",
-                code.len()
-            )
+            format!("Deploy global contract by account id `{}`", code_hash(code))
         }
         ActionView::UseGlobalContractByAccountId { account_id } => {
             format!("Use global contract by account id `{account_id}`")
         }
         ActionView::DeterministicStateInit { code, deposit, .. } => {
             format!(
-                "Deterministic state init with code referenced as {code:?} and deposit {deposit}"
+                "Deterministic state init with code referenced as {code} and deposit {deposit}",
+                code = markdown::escape(&format!("{code:?}")),
+                deposit =
+                    markdown::escape(&format_near_amount(deposit.as_yoctonear(), bot.xeon()).await),
             )
         }
         ActionView::UniversalStateInit { .. } => "Universal account initialization".to_string()
@@ -1301,4 +1335,9 @@ fn random_id() -> String {
     let mut rng = rand::thread_rng();
     let id: [u8; 32] = rng.r#gen();
     CryptoHash(id).to_string()
+}
+
+/// What views have as the code is its hash
+fn code_hash(code: &[u8]) -> CryptoHash {
+    CryptoHash::try_from(code).unwrap()
 }

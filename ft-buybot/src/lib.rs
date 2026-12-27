@@ -312,7 +312,8 @@ impl FtBuybotModule {
                                             let _ = write!(
                                                 buf,
                                                 " \\| [{text}]({url})",
-                                                text = markdown::escape(text)
+                                                text = markdown::escape(text),
+                                                url = markdown::escape_link_url(url.as_str())
                                             );
                                             buf
                                         },
@@ -527,17 +528,22 @@ impl FtBuybotModule {
                 .flatten()
                 .copied()
                 .collect::<Vec<_>>();
-            for chat_id in possible_chats_1.iter().chain(&possible_chats_2).copied() {
+            let possible_subscriptions = possible_chats_1
+                .into_iter()
+                .map(|chat_id| (chat_id, &token_id_1, &token_id_2, amount_1, amount_2))
+                .chain(
+                    possible_chats_2
+                        .into_iter()
+                        .map(|chat_id| (chat_id, &token_id_2, &token_id_1, amount_2, amount_1)),
+                );
+            for (chat_id, token_main, token_other, amount_main, amount_other) in
+                possible_subscriptions
+            {
+                let (token_main, token_other) = (token_main.clone(), token_other.clone());
                 if let Some(subscriber) = bot_config.subscribers.get(&chat_id).await {
                     if !subscriber.enabled {
                         continue;
                     }
-                    let (token_main, token_other, amount_main, amount_other) =
-                        if possible_chats_1.contains(&chat_id) {
-                            (token_id_1.clone(), token_id_2.clone(), amount_1, amount_2)
-                        } else {
-                            (token_id_2.clone(), token_id_1.clone(), amount_2, amount_1)
-                        };
                     if let Some(subscribed_token) = subscriber
                         .tokens
                         .get(&Token::TokenId(token_main.clone()))
@@ -621,7 +627,8 @@ impl FtBuybotModule {
                                         let _ = write!(
                                             buf,
                                             " \\| [{text}]({url})",
-                                            text = markdown::escape(text)
+                                            text = markdown::escape(text),
+                                            url = markdown::escape_link_url(url.as_str())
                                         );
                                         buf
                                     },
@@ -787,7 +794,8 @@ impl FtBuybotModule {
                                         let _ = write!(
                                             buf,
                                             " \\| [{text}]({url})",
-                                            text = markdown::escape(text)
+                                            text = markdown::escape(text),
+                                            url = markdown::escape_link_url(url.as_str())
                                         );
                                         buf
                                     },
@@ -1237,15 +1245,10 @@ impl FtBuybotComponent {
                 }
                 Token::MemeCooking(_meme_id) => {
                     let action = if is_buy { "Deposited" } else { "Withdrawn" };
-                    let amount_near = if is_buy {
-                        token_amount * 1000 / 995
-                    } else {
-                        token_amount * 1000 / 980
-                    };
                     format!(
                         "💰 *{action}:* {}",
                         markdown::escape(&format_token_amount(
-                            amount_near.unsigned_abs(),
+                            token_amount.unsigned_abs(),
                             NEAR_DECIMALS,
                             "NEAR"
                         ))
@@ -1332,7 +1335,7 @@ impl FtBuybotComponent {
                                 .await
                                 .iter()
                                 .sum::<FtBalance>();
-                        total_supply - excluded_supply
+                        total_supply.saturating_sub(excluded_supply)
                     }
                     TotalSupply::FixedAmount(amount) => amount.0,
                 };
@@ -2055,6 +2058,7 @@ impl XeonBotModule for FtBuybotModule {
                             ]]);
                             bot.send_text_message(chat_id.into(), message, reply_markup)
                                 .await?;
+                            return Ok(());
                         }
                     }
                     buttons.push(row);
@@ -2155,6 +2159,7 @@ impl XeonBotModule for FtBuybotModule {
                             )]]);
                         bot.send_text_message(chat_id.into(), message, reply_markup)
                             .await?;
+                        return Ok(());
                     }
                 }
                 let mut subscriber = if let Some(config) = self.bot_configs.get(&bot.id()) {
@@ -3184,7 +3189,7 @@ Examples:
                 };
                 if let Some(subscribed_token) = subscriber.tokens.get_mut(&token_id) {
                     if let Token::MemeCooking(_) = token_id {
-                        let message = "LP Add notifications will only work after the token is launched on Ref, since there is no LP pools on meme.cooking".to_string();
+                        let message = "LP Add notifications will only work after the token is launched on Ref, since there is no LP pools on meme\\.cooking".to_string();
                         context
                             .send(message, InlineKeyboardMarkup::default(), Attachment::None)
                             .await?;
@@ -3274,7 +3279,7 @@ Examples:
                 };
                 if let Some(subscribed_token) = subscriber.tokens.get_mut(&token_id) {
                     if let Token::MemeCooking(_) = token_id {
-                        let message = "LP Remove notifications will only work after the token is launched on Ref, since there is no LP pools on meme.cooking".to_string();
+                        let message = "LP Remove notifications will only work after the token is launched on Ref, since there is no LP pools on meme\\.cooking".to_string();
                         context
                             .send(message, InlineKeyboardMarkup::default(), Attachment::None)
                             .await?;
@@ -3848,8 +3853,12 @@ Examples:
                     let links = subscribed_token.links.iter().fold(
                         String::new(),
                         |mut buf, (text, url)| {
-                            let _ =
-                                write!(buf, " \\| [{text}]({url})", text = markdown::escape(text));
+                            let _ = write!(
+                                buf,
+                                " \\| [{text}]({url})",
+                                text = markdown::escape(text),
+                                url = markdown::escape_link_url(url.as_str())
+                            );
                             buf
                         },
                     );
@@ -6913,7 +6922,7 @@ async fn was_holder_at(
                 serde_json::json!({
                     "account_id": account_id,
                 }),
-                BlockId::Height(block_height - 15), // 15 blocks should be enough between storage deposit and swap
+                BlockId::Height(block_height.saturating_sub(15)), // 15 blocks should be enough between storage deposit and swap
             )
             .await?;
             Ok(storage_balance.is_some_and(|b| b.total > 0))
