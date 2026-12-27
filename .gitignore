@@ -8,3 +8,4 @@ node_modules
 *transaction-trees.redb
 known_tokens.txt
 known_nft_tokens.txt
+next-env.d.ts
