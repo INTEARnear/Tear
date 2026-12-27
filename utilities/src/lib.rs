@@ -122,6 +122,7 @@ impl XeonBotModule for UtilitiesModule {
                         &mut None,
                     )
                     .await?;
+                    return Ok(());
                 }
                 let search_results =
                     search_token(search, 5, false, message.photo(), bot, false).await?;

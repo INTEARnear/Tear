@@ -697,7 +697,10 @@ impl XeonBotModule for PriceCommandsModule {
                         subscriber.price_command_enabled = false;
                         subscriber
                     } else {
-                        PriceCommandsChatConfig::default()
+                        PriceCommandsChatConfig {
+                            price_command_enabled: false,
+                            ..Default::default()
+                        }
                     };
                     bot_config
                         .chat_configs
@@ -771,7 +774,10 @@ impl XeonBotModule for PriceCommandsModule {
                         subscriber.chart_command_enabled = false;
                         subscriber
                     } else {
-                        PriceCommandsChatConfig::default()
+                        PriceCommandsChatConfig {
+                            chart_command_enabled: false,
+                            ..Default::default()
+                        }
                     };
                     bot_config
                         .chat_configs
@@ -845,7 +851,10 @@ impl XeonBotModule for PriceCommandsModule {
                         subscriber.ca_command_enabled = false;
                         subscriber
                     } else {
-                        PriceCommandsChatConfig::default()
+                        PriceCommandsChatConfig {
+                            ca_command_enabled: false,
+                            ..Default::default()
+                        }
                     };
                     bot_config
                         .chat_configs
