@@ -1441,18 +1441,29 @@ pub struct TokenAndUsdAmount {
     pub usd: f64,
 }
 
+/// Changing the case of a letter can change its length, so the lengths of `suffix` and what it matches can
+/// differ
+fn strip_suffix_ignoring_case<'a>(text: &'a str, suffix: &str) -> Option<&'a str> {
+    let suffix = suffix.to_lowercase();
+    text.char_indices()
+        .map(|(start, _)| start)
+        .chain([text.len()])
+        .find(|&start| text[start..].to_lowercase() == suffix)
+        .map(|start| &text[..start])
+}
+
 impl TokenOrUsdAmount {
     pub fn parse(text: &str, meta: &FungibleTokenMetadata) -> Result<TokenOrUsdAmount, String> {
         let (amount, is_usd) = if let Some(text) = text.strip_prefix('$') {
             (text, true)
         } else if let Some(text) = text.strip_suffix('$') {
             (text, true)
-        } else if text.to_lowercase().ends_with(&meta.symbol.to_lowercase()) {
-            (&text[..text.len() - meta.symbol.len()], false)
-        } else if text.to_lowercase().ends_with(&meta.name.to_lowercase()) {
-            (&text[..text.len() - meta.name.len()], false)
-        } else if text.to_lowercase().ends_with("usd") {
-            (&text[..text.len() - "usd".len()], true)
+        } else if let Some(text) = strip_suffix_ignoring_case(text, &meta.symbol) {
+            (text, false)
+        } else if let Some(text) = strip_suffix_ignoring_case(text, &meta.name) {
+            (text, false)
+        } else if let Some(text) = strip_suffix_ignoring_case(text, "usd") {
+            (text, true)
         } else {
             return Err("Invalid format\\. Try again".to_string());
         };
@@ -1469,7 +1480,10 @@ impl TokenOrUsdAmount {
         } else {
             (amount.as_str(), 1.0)
         };
-        if let Ok(amount) = amount.parse::<f64>() {
+        if let Ok(amount) = amount.parse::<f64>()
+            && amount.is_finite()
+            && amount >= 0.0
+        {
             let amount = amount * multiplier;
             Ok(if is_usd {
                 TokenOrUsdAmount::Usd(amount)
@@ -2505,12 +2519,14 @@ impl XeonBotModule for FtBuybotModule {
 
                 let mut clean_text = text.replace([',', '_'], "");
 
-                if clean_text.to_uppercase().ends_with(&symbol.to_uppercase()) {
-                    clean_text = clean_text[..clean_text.len() - symbol.len()].trim().to_string();
+                if let Some(amount) = strip_suffix_ignoring_case(&clean_text, &symbol) {
+                    clean_text = amount.trim().to_string();
                 }
 
                 let amount_f64 = clean_text.parse::<f64>()
-                    .map_err(|_| "Invalid number format".to_string())?;
+                    .ok()
+                    .filter(|amount| amount.is_finite() && *amount >= 0.0)
+                    .ok_or("Invalid number format".to_string())?;
                 let raw_amount = (amount_f64 * 10f64.powi(decimals.get() as i32)) as u128;
                 Ok(raw_amount)
             }.await;

@@ -79,13 +79,14 @@ pub fn parse_duration(input: &str) -> Option<Duration> {
         } else {
             let value: u64 = number.parse().ok()?;
             number.clear();
-            total += match ch {
-                'd' => Duration::from_secs(value * 24 * 60 * 60),
-                'h' => Duration::from_secs(value * 60 * 60),
-                'm' => Duration::from_secs(value * 60),
-                's' => Duration::from_secs(value),
+            let unit_seconds = match ch {
+                'd' => 24 * 60 * 60,
+                'h' => 60 * 60,
+                'm' => 60,
+                's' => 1,
                 _ => return None,
             };
+            total = total.checked_add(Duration::from_secs(value.checked_mul(unit_seconds)?))?;
         }
     }
 
