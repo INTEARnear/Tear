@@ -10,6 +10,7 @@ use tearbot_common::{
             InlineKeyboardMarkup, KeyboardButton, KeyboardButtonRequestChat, ReplyMarkup,
             RequestId,
         },
+        utils::markdown,
     },
     tgbot::{Attachment, BotData, DONT_CARE, TgCallbackContext},
     utils::chat::{check_admin_permission_in_chat, get_chat_title_cached_5m},
@@ -68,9 +69,11 @@ pub async fn handle_input(
         } else {
             let message = format!(
                 "Please share the same chat \\({}\\)\\. This will add the bot as an admin in this chat",
-                get_chat_title_cached_5m(bot.bot(), target_chat_id.into())
-                    .await?
-                    .unwrap_or("Unknown".to_string())
+                markdown::escape(
+                    &get_chat_title_cached_5m(bot.bot(), target_chat_id.into())
+                        .await?
+                        .unwrap_or("Unknown".to_string())
+                )
             );
             let buttons = vec![vec![InlineKeyboardButton::callback(
                 "⬅️ Cancel",

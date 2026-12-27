@@ -14,7 +14,7 @@ use tearbot_common::{
     xeon::XeonState,
 };
 
-use crate::AiModeratorBotConfig;
+use crate::{AiModeratorBotConfig, ChatCredits};
 
 pub fn get_required_credits(member_count: u32) -> u32 {
     if member_count <= 50 {
@@ -306,7 +306,7 @@ pub async fn give_credits_admin(
             |chat_credits| {
                 chat_credits.balance += credits;
             },
-            None,
+            Some(ChatCredits::default()),
         )
         .await?;
     let chat_credits = bot_config
