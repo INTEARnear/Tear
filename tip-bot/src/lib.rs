@@ -178,23 +178,24 @@ impl TipBotModule {
             return Ok(());
         }
 
-        let treasury_token_balance: u128 = match Contract(token_contract.to_string().parse().unwrap())
-            .call_function(
-                "ft_balance_of",
-                serde_json::json!({
-                    "account_id": treasury_wallet,
-                }),
-            )
-            .read_only::<StringifiedBalance>()
-            .fetch_from(&self.network)
-            .await
-        {
-            Ok(result) => result.data.0,
-            Err(e) => {
-                log::error!("Failed to fetch treasury token balance: {:?}", e);
-                return Err("Failed to check treasury token balance".to_string());
-            }
-        };
+        let treasury_token_balance: u128 =
+            match Contract(token_contract.to_string().parse().unwrap())
+                .call_function(
+                    "ft_balance_of",
+                    serde_json::json!({
+                        "account_id": treasury_wallet,
+                    }),
+                )
+                .read_only::<StringifiedBalance>()
+                .fetch_from(&self.network)
+                .await
+            {
+                Ok(result) => result.data.0,
+                Err(e) => {
+                    log::error!("Failed to fetch treasury token balance: {:?}", e);
+                    return Err("Failed to check treasury token balance".to_string());
+                }
+            };
 
         if treasury_token_balance < required_amount {
             return Err("Insufficient token balance in treasury".to_string());
@@ -235,7 +236,10 @@ impl TipBotModule {
                 )
                 .transaction()
                 .deposit("0.00125 NEAR".parse().unwrap())
-                .with_signer(treasury_wallet.to_string().parse().unwrap(), Arc::clone(&self.signer))
+                .with_signer(
+                    treasury_wallet.to_string().parse().unwrap(),
+                    Arc::clone(&self.signer),
+                )
                 .wait_until(TxExecutionStatus::ExecutedOptimistic)
                 .send_to(&self.network)
                 .await?;
@@ -274,7 +278,10 @@ impl TipBotModule {
                 .transaction()
                 .deposit(NearToken::from_yoctonear(1))
                 .gas(NearGas::from_tgas(9))
-                .with_signer(treasury_wallet.to_string().parse().unwrap(), Arc::clone(&self.signer))
+                .with_signer(
+                    treasury_wallet.to_string().parse().unwrap(),
+                    Arc::clone(&self.signer),
+                )
                 .wait_until(TxExecutionStatus::ExecutedOptimistic)
                 .send_to(&self.network)
                 .await?
@@ -1190,7 +1197,10 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                 context.edit_or_send(message, reply_markup).await?;
 
                 match Account::create_account(wallet.to_string().parse().unwrap())
-                    .fund_myself(self.parent_account_id.to_string().parse().unwrap(), Default::default())
+                    .fund_myself(
+                        self.parent_account_id.to_string().parse().unwrap(),
+                        Default::default(),
+                    )
                     .with_public_key(self.secret_key.public_key())
                     .with_signer(Arc::clone(&self.signer))
                     .wait_until(TxExecutionStatus::ExecutedOptimistic)
@@ -1542,18 +1552,20 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                         .presign_with(&self.network)
                         .await
                     {
-                        if let Ok(tx) =
-                            Transaction::construct(self.parent_account_id.to_string().parse().unwrap(), wallet.to_string().parse().unwrap())
-                                .add_action(Action::Delegate(Box::new(
-                                    signed
-                                        .transaction
-                                        .signed()
-                                        .expect("Expect to have it signed"),
-                                )))
-                                .with_signer(Arc::clone(&self.signer))
-                                .wait_until(TxExecutionStatus::ExecutedOptimistic)
-                                .send_to(&self.network)
-                                .await
+                        if let Ok(tx) = Transaction::construct(
+                            self.parent_account_id.to_string().parse().unwrap(),
+                            wallet.to_string().parse().unwrap(),
+                        )
+                        .add_action(Action::Delegate(Box::new(
+                            signed
+                                .transaction
+                                .signed()
+                                .expect("Expect to have it signed"),
+                        )))
+                        .with_signer(Arc::clone(&self.signer))
+                        .wait_until(TxExecutionStatus::ExecutedOptimistic)
+                        .send_to(&self.network)
+                        .await
                         {
                             if tx.is_success() {
                                 let message = format!(

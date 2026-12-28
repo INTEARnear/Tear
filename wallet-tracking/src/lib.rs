@@ -1300,9 +1300,7 @@ struct TrackedWallet {
 
 impl TrackedWallet {
     fn display_name(&self, account_id: &AccountId) -> String {
-        self.name
-            .clone()
-            .unwrap_or_else(|| account_id.to_string())
+        self.name.clone().unwrap_or_else(|| account_id.to_string())
     }
 }
 

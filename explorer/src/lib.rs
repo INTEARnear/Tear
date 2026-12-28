@@ -1296,7 +1296,7 @@ async fn format_action(action: &ActionView, bot: &BotData) -> String {
                     markdown::escape(&format_near_amount(deposit.as_yoctonear(), bot.xeon()).await),
             )
         }
-        ActionView::UniversalStateInit { .. } => "Universal account initialization".to_string()
+        ActionView::UniversalStateInit { .. } => "Universal account initialization".to_string(),
     }
 }
 

@@ -106,25 +106,15 @@ where
         if let Some(value) = self.cache.get(key).as_deref() {
             return Some(value.clone());
         }
-        match bson::to_bson(key) {
-            Ok(key_bson) => {
-                let value = self
-                    .db
-                    .find_one(bson::doc! { "key": key_bson })
-                    .await
-                    .map_err(|e| log::error!("Error getting cache entry: {e:?}"))
-                    .unwrap_or(None)
-                    .map(|entry| entry.value);
-                if let Some(value) = value.as_ref() {
-                    self.cache.insert(key.clone(), value.clone());
-                }
-                value
-            }
-            Err(e) => {
-                log::error!("Error serializing key: {e:?}");
-                None
-            }
-        }
+        let key_bson = bson::to_bson(key).expect("Failed to serialize the key");
+        let value = self
+            .db
+            .find_one(bson::doc! { "key": key_bson })
+            .await
+            .expect("Failed to read from MongoDB")?
+            .value;
+        self.cache.insert(key.clone(), value.clone());
+        Some(value)
     }
 
     pub async fn insert_if_not_exists(&self, key: K, value: V) -> Result<bool, anyhow::Error> {
