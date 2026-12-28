@@ -17,3 +17,7 @@ near-jsonrpc-primitives = { workspace = true }
 rand = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true } 
+
+[features]
+trading-bot = []
+utilities = []

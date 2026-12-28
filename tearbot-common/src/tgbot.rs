@@ -827,15 +827,6 @@ impl BotData {
                             .await
                         {
                             warn!("Rejected callback data {data}: {err:?}");
-                            if let Err(err) = bot
-                                .bot()
-                                .answer_callback_query(callback_query.id)
-                                .text("This button is too old or isn't for you. Try opening the menu again")
-                                .show_alert(true)
-                                .await
-                            {
-                                warn!("Error answering a rejected callback query: {err:?}");
-                            }
                             return;
                         }
                     }

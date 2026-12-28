@@ -380,7 +380,8 @@ impl FtBuybotModule {
                                     .trim()
                                     .to_owned();
                                     let buttons = if is_trending_chat || is_dumpers_chat {
-                                        vec![
+                                        Vec::from([
+                                            #[cfg(feature = "trading-bot")]
                                             vec![InlineKeyboardButton::url(
                                                 "💰 Buy on BettearBot",
                                                 format!(
@@ -430,7 +431,7 @@ impl FtBuybotModule {
                                                     .parse::<Url>()
                                                     .unwrap(),
                                             )],
-                                        ]
+                                        ])
                                     } else if chat_id.is_user() {
                                         vec![vec![InlineKeyboardButton::callback(
                                             "🛠 Configure notifications",

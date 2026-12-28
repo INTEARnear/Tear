@@ -15,3 +15,6 @@ chrono = { workspace = true }
 imageproc = { workspace = true }
 ab_glyph = { workspace = true }
 itertools = { workspace = true }
+
+[features]
+trading-bot = []

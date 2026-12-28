@@ -399,6 +399,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                         ),
                     ]);
                 }
+                #[cfg(feature = "price-commands")]
                 buttons.push(vec![
                     InlineKeyboardButton::callback(
                         "💷 Price",

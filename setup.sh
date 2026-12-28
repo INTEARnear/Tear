@@ -3,6 +3,7 @@
 SUBMODULE_PATH="./xeon-private-modules"
 
 declare -a SHIM_PACKAGES=("new-liquidity-pools" "nft-buybot" "potlock" "price-alerts" "socialdb" "new-tokens" "trading-bot")
+declare -a SHIM_FEATURES=("ft-buybot" "new-liquidity-pools" "price-alerts" "price-commands" "trading-bot" "utilities")
 
 if [ -f "$SUBMODULE_PATH/.git" ] || [ -d "$SUBMODULE_PATH/.git" ]; then
     echo "Submodule $SUBMODULE_PATH already exists."
@@ -20,6 +21,8 @@ else
 
         for package in "${SHIM_PACKAGES[@]}"; do
             cargo new --lib "$package"
+            printf '\n[features]\n' >> "$package/Cargo.toml"
+            printf '%s = []\n' "${SHIM_FEATURES[@]}" >> "$package/Cargo.toml"
         done
 
         git init

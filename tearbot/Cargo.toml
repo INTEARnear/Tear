@@ -82,7 +82,7 @@ xeon = [
     "burrow-liquidations-module",
     "house-of-stake-module",
     "price-commands-module",
-    "trading-bot-module",
+    # "trading-bot-module", temporarily disabled
     "wallet-tracking-module",
     "explorer-module",
     "tip-bot-module",
@@ -99,17 +99,31 @@ all-group-features-need-admin = []
 configure-channels = []
 
 contract-logs-module = ["tearbot-common/contract-logs-module", "contract-logs"]
-ft-buybot-module = ["tearbot-common/ft-buybot-module", "ft-buybot"]
+ft-buybot-module = [
+    "tearbot-common/ft-buybot-module",
+    "ft-buybot",
+    "new-tokens?/ft-buybot",
+]
 new-liquidity-pools-module = [
     "tearbot-common/new-liquidity-pools-module",
     "new-liquidity-pools",
+    "new-tokens?/new-liquidity-pools",
 ]
 nft-buybot-module = ["tearbot-common/nft-buybot-module", "nft-buybot"]
 potlock-module = ["tearbot-common/potlock-module", "potlock"]
-price-alerts-module = ["tearbot-common/price-alerts-module", "price-alerts"]
+price-alerts-module = [
+    "tearbot-common/price-alerts-module",
+    "price-alerts",
+    "new-tokens?/price-alerts",
+]
 socialdb-module = ["tearbot-common/socialdb-module", "socialdb"]
 new-tokens-module = ["tearbot-common/new-tokens-module", "new-tokens"]
-utilities-module = ["tearbot-common/utilities-module", "utilities"]
+utilities-module = [
+    "tearbot-common/utilities-module",
+    "utilities",
+    "explorer?/utilities",
+    "new-tokens?/utilities",
+]
 ai-moderator-module = ["tearbot-common/ai-moderator-module", "ai-moderator"]
 burrow-liquidations-module = [
     "tearbot-common/burrow-liquidations-module",
@@ -119,8 +133,23 @@ house-of-stake-module = [
     "tearbot-common/house-of-stake-module",
     "house-of-stake",
 ]
-price-commands-module = ["tearbot-common/price-commands-module", "price-commands"]
-trading-bot-module = ["tearbot-common/trading-bot-module", "trading-bot", "utilities/trading-bot"]
+price-commands-module = [
+    "tearbot-common/price-commands-module",
+    "price-commands",
+    "price-alerts?/price-commands",
+    "utilities?/price-commands",
+]
+trading-bot-module = [
+    "tearbot-common/trading-bot-module",
+    "trading-bot",
+    "explorer?/trading-bot",
+    "ft-buybot?/trading-bot",
+    "new-liquidity-pools?/trading-bot",
+    "new-tokens?/trading-bot",
+    "price-alerts?/trading-bot",
+    "price-commands?/trading-bot",
+    "utilities?/trading-bot",
+]
 wallet-tracking-module = [
     "tearbot-common/wallet-tracking-module",
     "wallet-tracking",

@@ -210,21 +210,24 @@ impl XeonBotModule for PriceCommandsModule {
                 return Ok(());
             };
             if chat_config.ca_command_enabled {
-                let bot_start_query = {
+                #[cfg(feature = "trading-bot")]
+                let bot_link = {
                     let token_encoded = token.as_str().replace('.', "=");
-                    if token_encoded.len() > 60 {
+                    let bot_start_query = if token_encoded.len() > 60 {
                         "trade".to_string()
                     } else {
                         format!("buy-{token_encoded}")
-                    }
-                };
-                let mut exchanges = vec![
-                    format!("[Intear DEX](https://dex.intea.rs/?from=near&to=nep141:{token})"),
+                    };
                     format!(
-                        "[Bettear Bot](tg://resolve?domain={}&start={bot_start_query})",
+                        "tg://resolve?domain={}&start={bot_start_query}",
                         bot.bot().get_me().await?.username.as_ref().unwrap(),
-                    ),
-                ];
+                    )
+                };
+                let mut exchanges = Vec::from([
+                    format!("[Intear DEX](https://dex.intea.rs/?from=near&to=nep141:{token})"),
+                    #[cfg(feature = "trading-bot")]
+                    format!("[Bettear Bot]({bot_link})"),
+                ]);
                 if let Some(meme) = token.as_str().strip_suffix(".meme-cooking.near")
                     && let Some(meme_id) = meme.split('-').next_back()
                 {
@@ -240,15 +243,13 @@ impl XeonBotModule for PriceCommandsModule {
                 ));
                 let exchanges = exchanges.join(", ");
                 let message = format!("Click to copy CA: `{token}`\n\nBuy on: {exchanges}");
-                let buttons = vec![vec![InlineKeyboardButton::url(
-                    "Buy Now",
-                    format!(
-                        "tg://resolve?domain={}&start={bot_start_query}",
-                        bot.bot().get_me().await?.username.as_ref().unwrap(),
-                    )
-                    .parse()
-                    .unwrap(),
-                )]];
+                let buttons = Vec::<Vec<_>>::from([
+                    #[cfg(feature = "trading-bot")]
+                    vec![InlineKeyboardButton::url(
+                        "Buy Now",
+                        bot_link.parse().unwrap(),
+                    )],
+                ]);
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 bot.send_text_message(chat_id.into(), message, reply_markup)
                     .await?;

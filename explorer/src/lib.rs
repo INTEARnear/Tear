@@ -8,6 +8,8 @@ use itertools::Itertools;
 use near_jsonrpc_primitives::types::receipts::RpcReceiptResponse;
 use rand::Rng;
 use serde::Deserialize;
+#[cfg(any(feature = "trading-bot", feature = "utilities"))]
+use tearbot_common::teloxide::prelude::Requester;
 use tearbot_common::{
     bot_commands::{MessageCommand, WRAP_SHARE_QUERY, WRAP_SHARE_WITHOUT_AMOUNTS_QUERY},
     near_primitives::{
@@ -20,7 +22,6 @@ use tearbot_common::{
         },
     },
     teloxide::{
-        prelude::Requester,
         types::{
             ChatId, InlineKeyboardButton, InlineKeyboardMarkup, InlineQuery, InlineQueryResult,
             InlineQueryResultArticle, InputMessageContent, InputMessageContentText,
@@ -694,6 +695,7 @@ Tx: {tx_links}
     async fn get_tokens(&self, bot: &BotData, query: &str) -> Vec<InlineQueryResult> {
         let mut results = Vec::new();
         if let Ok(tokens) = search_token(query, 3, true, None, bot, true).await {
+            #[cfg(any(feature = "trading-bot", feature = "utilities"))]
             let bot_username = if let Ok(me) = bot.bot().get_me().await {
                 if let Some(username) = &me.username {
                     username.clone()
@@ -748,8 +750,9 @@ CA: `{ca}`
                             ),
                         ),
                     )
-                    .reply_markup(InlineKeyboardMarkup::new(vec![
-                        vec![
+                    .reply_markup(InlineKeyboardMarkup::new([
+                        Vec::from([
+                            #[cfg(feature = "utilities")]
                             InlineKeyboardButton::url(
                                 "Holders",
                                 format!(
@@ -763,7 +766,8 @@ CA: `{ca}`
                                 "Trades",
                                 format!("{} trades", token.account_id),
                             ),
-                        ],
+                        ]),
+                        #[cfg(feature = "trading-bot")]
                         vec![InlineKeyboardButton::url(
                             "Buy Now",
                             format!(
