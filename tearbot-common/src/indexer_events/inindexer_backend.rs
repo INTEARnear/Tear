@@ -86,7 +86,7 @@ pub async fn start_indexers(
 
     let mainnet_options = indexer_options(
         MAINNET_TEARDATA_URL,
-        MongodbIndexerStorage::new(db.clone(), "mainnet").await?,
+        MongodbIndexerStorage::new(&db, "mainnet"),
     )
     .await;
     let mainnet_task = tokio::spawn(async move {
@@ -102,7 +102,7 @@ pub async fn start_indexers(
     let mut testnet_indexer = log_indexer::LogIndexer(TestnetEventSender(tx.clone()));
     let testnet_options = indexer_options(
         TESTNET_TEARDATA_URL,
-        MongodbIndexerStorage::new(db, "testnet").await?,
+        MongodbIndexerStorage::new(&db, "testnet"),
     )
     .await;
     tokio::spawn(async move {
@@ -136,7 +136,7 @@ async fn indexer_options(teardata_url: &str, storage: MongodbIndexerStorage) -> 
         .expect("Failed to parse teardata status");
     IndexerOptions {
         storage: Some(Box::new(storage)),
-        warm_up_blocks: 100,
+        warm_up_blocks: 1000,
         // Ctrl+C would only stop the indexer and leave the bot running without events
         ctrl_c_handler: false,
         ..IndexerOptions::default_with_range(BlockRange::AutoContinue(AutoContinue {
