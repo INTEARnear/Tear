@@ -10,7 +10,7 @@ async-trait = { workspace = true }
 anyhow = { workspace = true }
 log = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-bigdecimal = { workspace = true }
+bigdecimal = { workspace = true, features = ["serde"] }
 chrono = { workspace = true }
 imageproc = { workspace = true }
 ab_glyph = { workspace = true }

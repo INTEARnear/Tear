@@ -6,14 +6,14 @@ A bot that makes you cry.
 
 Tear is an open-source edition of [Xeon](https://t.me/Intear_Xeon_bot), that currently has these features:
 
-- Contract Logs (Text & NEP-297)
 - Account Info
 - Token Holders
-- Moderator
-- Burrow Liquidations
+- Moderation
 - Price Commands
 - Tip Bot
-- House of Stake Notifications
+- Wallet Tracking
+- Buybot
+- Explorer
 
 ### Running
 
@@ -50,10 +50,6 @@ server {
 }
 ```
 
-#### Contract Logs
-
-No additional setup is required.
-
 #### Account Info
 
 No additional setup is required.
@@ -69,14 +65,6 @@ You need to have these environment variables:
 - `OPENAI_API_KEY`: OpenAI API key, for GPT models, editing the prompt, and moderation if the selected model fails
 - `ANTHROPIC_API_KEY`: Anthropic API key, for Claude models (the default is Claude Sonnet)
 
-#### Burrow Liquidations
-
-No additional setup is required.
-
-#### House of Stake Notifications
-
-No additional setup is required.
-
 #### Price Command
 
 No additional setup is required.
@@ -89,16 +77,11 @@ No additional setup is required.
 
 No additional setup is required.
 
-#### House of Stake Notifications
+#### Connected Accounts
 
-No additional setup is required.
-
-#### Raid Bot
-
-Need to set up X API and bettearbot-connect-bridge and:
+Need to set up bettearbot-connect-bridge and:
 - `CONNECTION_HOST`: The address of the bettearbot connect bridge deployment.
 - `CONNECTION_KEY`: An ed25519 key, in same format as NEAR private keys. Used to authenticate with bettearbot-connect-bridge.
-- `TWEETAPI_KEY`: An API key to tweetapi.com service used for X information retrieval.
 
 #### Tip Bot
 
@@ -106,10 +89,6 @@ You need to have these environment variables:
 
 - `TIPBOT_ACCOUNT_ID`: The parent account for tipbot treasuries (e.g. `tipbot.intear.near`)
 - `TIPBOT_PRIVATE_KEY`: The private key to that parent account. It will also be used for child accounts.
-
-#### Newsletter Subscriptions
-
-No additional setup is required.
 
 #### FT Buybot
 

@@ -934,23 +934,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
-name = "burrow-liquidations"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "bigdecimal",
- "dashmap 6.2.1",
- "itertools 0.14.0",
- "log",
- "semver",
- "serde",
- "serde_json",
- "tearbot-common",
- "tokio",
-]
-
-[[package]]
 name = "bv"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1299,22 +1282,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
 dependencies = [
  "rustversion",
-]
-
-[[package]]
-name = "contract-logs"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "dashmap 6.2.1",
- "itertools 0.14.0",
- "log",
- "semver",
- "serde",
- "serde_json",
- "tearbot-common",
- "tokio",
 ]
 
 [[package]]
@@ -2894,23 +2861,6 @@ dependencies = [
  "digest 0.9.0",
  "generic-array",
  "hmac 0.8.1",
-]
-
-[[package]]
-name = "house-of-stake"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "bigdecimal",
- "cached 0.53.1",
- "chrono",
- "log",
- "near-primitives",
- "serde",
- "serde_json",
- "tearbot-common",
- "tokio",
 ]
 
 [[package]]
@@ -5424,41 +5374,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "potlock"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "dashmap 6.2.1",
- "itertools 0.14.0",
- "log",
- "serde",
- "serde_json",
- "tearbot-common",
- "tokio",
-]
-
-[[package]]
-name = "potlock-indexer"
-version = "0.1.0"
-source = "git+https://github.com/INTEARnear/potlock-indexer#4795c03c30caf02bec4e8b8a9397e3ca8246f35f"
-dependencies = [
- "anyhow",
- "async-trait",
- "chrono",
- "dotenv",
- "inevents-redis",
- "inindexer",
- "intear-events",
- "log",
- "redis",
- "serde",
- "serde_json",
- "simple_logger",
- "tokio",
-]
-
-[[package]]
 name = "powerfmt"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5790,24 +5705,6 @@ name = "radium"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc33ff2d4973d518d823d61aa239014831e521c75da58e3df4840d3f47749d09"
-
-[[package]]
-name = "raid-bot"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "axum",
- "cached 0.53.1",
- "chrono",
- "log",
- "regex",
- "reqwest 0.11.27",
- "serde",
- "serde_json",
- "tearbot-common",
- "tokio",
-]
 
 [[package]]
 name = "rand"
@@ -7130,39 +7027,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "socialdb"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "dashmap 6.2.1",
- "itertools 0.14.0",
- "log",
- "serde",
- "serde_json",
- "tearbot-common",
- "tokio",
-]
-
-[[package]]
-name = "socialdb-indexer"
-version = "0.1.0"
-source = "git+https://github.com/INTEARnear/socialdb-indexer#a61bb801d1ba23c4ac2549449073479fc9703932"
-dependencies = [
- "async-trait",
- "dotenvy",
- "inevents-redis",
- "inindexer",
- "intear-events",
- "log",
- "redis",
- "serde",
- "serde_json",
- "simple_logger",
- "tokio",
 ]
 
 [[package]]
@@ -9630,18 +9494,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "subscription-lists"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "log",
- "serde",
- "tearbot-common",
- "tokio",
-]
-
-[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9809,15 +9661,12 @@ dependencies = [
  "anyhow",
  "async-trait",
  "base64 0.22.1",
- "burrow-liquidations",
  "cached 0.53.1",
  "chrono",
- "contract-logs",
  "dotenvy",
  "explorer",
  "ft-buybot",
  "futures-util",
- "house-of-stake",
  "itertools 0.14.0",
  "log",
  "near-crypto",
@@ -9826,18 +9675,14 @@ dependencies = [
  "new-tokens",
  "nft-buybot",
  "openssl",
- "potlock",
  "price-alerts",
  "price-commands",
- "raid-bot",
  "rand 0.8.8",
  "reqwest 0.11.27",
  "rustls 0.23.49",
  "serde",
  "serde_json",
  "simple_logger",
- "socialdb",
- "subscription-lists",
  "tearbot-common",
  "tip-bot",
  "tokio",
@@ -9873,14 +9718,11 @@ dependencies = [
  "near-token",
  "new-token-indexer",
  "nft-indexer",
- "potlock-indexer",
  "rand 0.8.8",
  "reqwest 0.11.27",
- "semver",
  "serde",
  "serde_json",
  "serde_with",
- "socialdb-indexer",
  "solana-sdk",
  "teloxide",
  "tokio",

@@ -13,7 +13,6 @@ export async function GET(request: NextRequest) {
     userId: session.userId,
     name: session.name,
     isKnown: connection !== null,
-    x: connection?.x_user_id ?? null,
     near: connection?.near_account_id ?? null,
   });
 }

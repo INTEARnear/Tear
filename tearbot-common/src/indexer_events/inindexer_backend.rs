@@ -3,7 +3,6 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
-use chrono::DateTime;
 use futures_util::{SinkExt, StreamExt};
 use inindexer::multiindexer::{MapError, ParallelJoinIndexers};
 use inindexer::near_indexer_primitives::types::{AccountId, BlockHeight};
@@ -15,12 +14,7 @@ use intear_events::events::{
     log::{log_nep297::LogNep297Event, log_text::LogTextEvent},
     newcontract::nep141::NewContractNep141Event,
     nft::{nft_burn::NftBurnEvent, nft_mint::NftMintEvent, nft_transfer::NftTransferEvent},
-    potlock::{
-        potlock_donation::PotlockDonationEvent, potlock_pot_donation::PotlockPotDonationEvent,
-        potlock_pot_project_donation::PotlockPotProjectDonationEvent,
-    },
     price::price_token::PriceTokenEvent,
-    socialdb::index::SocialDBIndexEvent,
     trade::{
         liquidity_pool::LiquidityPoolEvent,
         trade_pool_change::{
@@ -49,10 +43,9 @@ use crate::utils::{
 };
 
 const MAINNET_TEARDATA_URL: &str = "https://mainnet-teardata.intea.rs";
-const TESTNET_TEARDATA_URL: &str = "https://testnet-teardata.intea.rs";
 
 /// Runs the indexers of [all-indexers](https://github.com/INTEARnear/all-indexers) in this
-/// process, sending their events to `tx`. Returns the mainnet one, which only finishes if it fails
+/// process, sending their events to `tx`. Returns their task, which only finishes if it fails
 pub async fn start_indexers(
     tx: Sender<IndexerEvent>,
     db: Database,
@@ -68,15 +61,9 @@ pub async fn start_indexers(
             handler: MainnetEventSender(tx.clone()),
             is_testnet: false,
         })
-        .parallel_join(socialdb_indexer::SocialDBIndexer(MainnetEventSender(
-            tx.clone(),
-        )))
         .parallel_join(log_indexer::LogIndexer(MainnetEventSender(tx.clone())))
         .parallel_join(tx_indexer::TxIndexer(MainnetEventSender(tx.clone())))
         .map_error(anyhow::Error::msg)
-        .parallel_join(potlock_indexer::PotlockIndexer(MainnetEventSender(
-            tx.clone(),
-        )))
         .parallel_join(new_token_indexer::NewTokenIndexer::new(
             MainnetEventSender(tx.clone()),
             near_min_api::RpcClient::new(rpc_urls).with_request_timeout(Duration::from_secs(30)),
@@ -99,21 +86,6 @@ pub async fn start_indexers(
         .expect("Mainnet indexer failed");
     });
 
-    let mut testnet_indexer = log_indexer::LogIndexer(TestnetEventSender(tx.clone()));
-    let testnet_options = indexer_options(
-        TESTNET_TEARDATA_URL,
-        MongodbIndexerStorage::new(&db, "testnet"),
-    )
-    .await;
-    tokio::spawn(async move {
-        run_indexer(
-            &mut testnet_indexer,
-            TeardataProvider::testnet(),
-            testnet_options,
-        )
-        .await
-        .expect("Testnet indexer failed");
-    });
     tokio::spawn(stream_prices(tx));
     Ok(mainnet_task)
 }
@@ -405,99 +377,6 @@ impl ft_indexer::FtEventHandler for MainnetEventSender {
 }
 
 #[async_trait]
-impl potlock_indexer::PotlockEventHandler for MainnetEventSender {
-    async fn handle_donation(
-        &mut self,
-        event: potlock_indexer::DonationEvent,
-        context: potlock_indexer::EventContext,
-    ) {
-        self.0
-            .send(IndexerEvent::PotlockDonation(PotlockDonationEvent {
-                donation_id: event.donation_id as u32,
-                donor_id: event.donor_id,
-                total_amount: event.total_amount,
-                ft_id: event.ft_id,
-                message: event.message,
-                donated_at: DateTime::from_timestamp_millis(event.donated_at as i64)
-                    .expect("Invalid donation timestamp"),
-                project_id: event.project_id,
-                protocol_fee: event.protocol_fee,
-                referrer_id: event.referrer_id,
-                referrer_fee: event.referrer_fee,
-                transaction_id: context.transaction_id,
-                receipt_id: context.receipt_id,
-                block_height: context.block_height,
-                block_timestamp_nanosec: context.block_timestamp_nanosec,
-            }))
-            .await
-            .expect("Failed to send event");
-    }
-
-    async fn handle_pot_project_donation(
-        &mut self,
-        event: potlock_indexer::PotProjectDonationEvent,
-        context: potlock_indexer::EventContext,
-    ) {
-        self.0
-            .send(IndexerEvent::PotlockPotProjectDonation(
-                PotlockPotProjectDonationEvent {
-                    donation_id: event.donation_id as u32,
-                    pot_id: event.pot_id,
-                    donor_id: event.donor_id,
-                    total_amount: event.total_amount,
-                    net_amount: event.net_amount,
-                    message: event.message,
-                    donated_at: DateTime::from_timestamp_millis(event.donated_at as i64)
-                        .expect("Invalid donation timestamp"),
-                    project_id: event.project_id,
-                    protocol_fee: event.protocol_fee,
-                    referrer_id: event.referrer_id,
-                    referrer_fee: event.referrer_fee,
-                    chef_id: event.chef_id,
-                    chef_fee: event.chef_fee,
-                    transaction_id: context.transaction_id,
-                    receipt_id: context.receipt_id,
-                    block_height: context.block_height,
-                    block_timestamp_nanosec: context.block_timestamp_nanosec,
-                },
-            ))
-            .await
-            .expect("Failed to send event");
-    }
-
-    async fn handle_pot_donation(
-        &mut self,
-        event: potlock_indexer::PotDonationEvent,
-        context: potlock_indexer::EventContext,
-    ) {
-        self.0
-            .send(IndexerEvent::PotlockPotDonation(PotlockPotDonationEvent {
-                donation_id: event.donation_id as u32,
-                pot_id: event.pot_id,
-                donor_id: event.donor_id,
-                total_amount: event.total_amount,
-                net_amount: event.net_amount,
-                message: event.message,
-                donated_at: DateTime::from_timestamp_millis(event.donated_at as i64)
-                    .expect("Invalid donation timestamp"),
-                protocol_fee: event.protocol_fee,
-                referrer_id: event.referrer_id,
-                referrer_fee: event.referrer_fee,
-                chef_id: event.chef_id,
-                chef_fee: event.chef_fee,
-                transaction_id: context.transaction_id,
-                receipt_id: context.receipt_id,
-                block_height: context.block_height,
-                block_timestamp_nanosec: context.block_timestamp_nanosec,
-            }))
-            .await
-            .expect("Failed to send event");
-    }
-
-    async fn flush_events(&mut self, _block_height: BlockHeight) {}
-}
-
-#[async_trait]
 impl trade_indexer::TradeEventHandler for MainnetEventSender {
     async fn on_raw_pool_swap(
         &mut self,
@@ -700,18 +579,6 @@ impl new_token_indexer::ContractEventHandler for MainnetEventSender {
 }
 
 #[async_trait]
-impl socialdb_indexer::SocialDBEventHandler for MainnetEventSender {
-    async fn handle_index(&mut self, event: SocialDBIndexEvent) {
-        self.0
-            .send(IndexerEvent::SocialDBIndex(event))
-            .await
-            .expect("Failed to send event");
-    }
-
-    async fn flush_events(&mut self, _block_height: BlockHeight) {}
-}
-
-#[async_trait]
 impl log_indexer::LogEventHandler for MainnetEventSender {
     async fn handle_text(&mut self, event: LogTextEvent) {
         self.0
@@ -723,27 +590,6 @@ impl log_indexer::LogEventHandler for MainnetEventSender {
     async fn handle_nep297(&mut self, event: LogNep297Event) {
         self.0
             .send(IndexerEvent::LogNep297(event))
-            .await
-            .expect("Failed to send event");
-    }
-
-    async fn flush_events(&mut self, _block_height: BlockHeight) {}
-}
-
-struct TestnetEventSender(Sender<IndexerEvent>);
-
-#[async_trait]
-impl log_indexer::LogEventHandler for TestnetEventSender {
-    async fn handle_text(&mut self, event: LogTextEvent) {
-        self.0
-            .send(IndexerEvent::TestnetLogText(event))
-            .await
-            .expect("Failed to send event");
-    }
-
-    async fn handle_nep297(&mut self, event: LogNep297Event) {
-        self.0
-            .send(IndexerEvent::TestnetLogNep297(event))
             .await
             .expect("Failed to send event");
     }

@@ -7,24 +7,17 @@ license = "MIT"
 [dependencies]
 tearbot-common = { path = "../tearbot-common" }
 explorer = { path = "../explorer", optional = true }
-contract-logs = { path = "../contract-logs", optional = true }
 ft-buybot = { path = "../ft-buybot", optional = true }
 new-liquidity-pools = { path = "../xeon-private-modules/new-liquidity-pools", optional = true }
 nft-buybot = { path = "../xeon-private-modules/nft-buybot", optional = true }
-potlock = { path = "../xeon-private-modules/potlock", optional = true }
 price-alerts = { path = "../xeon-private-modules/price-alerts", optional = true }
-socialdb = { path = "../xeon-private-modules/socialdb", optional = true }
 new-tokens = { path = "../xeon-private-modules/new-tokens", optional = true }
 utilities = { path = "../utilities", optional = true }
 ai-moderator = { path = "../ai-moderator", optional = true }
-burrow-liquidations = { path = "../burrow-liquidations", optional = true }
-house-of-stake = { path = "../house-of-stake", optional = true }
 price-commands = { path = "../price-commands", optional = true }
 trading-bot = { path = "../xeon-private-modules/trading-bot", optional = true }
 wallet-tracking = { path = "../wallet-tracking", optional = true }
 tip-bot = { path = "../tip-bot", optional = true }
-raid-bot = { path = "../raid-bot", optional = true }
-subscription-lists = { path = "../subscription-lists", optional = true }
 
 anyhow = { workspace = true }
 dotenvy = { workspace = true }
@@ -53,41 +46,29 @@ cached = { workspace = true }
 
 [features]
 tear = [
-    "contract-logs-module",
     "utilities-module",
     "ai-moderator-module",
     "ai-moderator/near",
-    "burrow-liquidations-module",
-    "house-of-stake-module",
     "price-commands-module",
     "wallet-tracking-module",
     "explorer-module",
     "tip-bot-module",
-    "raid-bot-module",
-    "subscription-lists-module",
 ]
 xeon = [
-    "contract-logs-module",
     "ft-buybot-module",
     "new-liquidity-pools-module",
     "nft-buybot-module",
-    "potlock-module",
     "price-alerts-module",
-    "socialdb-module",
     "new-tokens-module",
     "utilities-module",
     "ai-moderator-module",
     "ai-moderator/near",
     "configure-channels",
-    "burrow-liquidations-module",
-    "house-of-stake-module",
     "price-commands-module",
     "trading-bot-module",
     "wallet-tracking-module",
     "explorer-module",
     "tip-bot-module",
-    "raid-bot-module",
-    "subscription-lists-module",
 ]
 int = [
     "ai-moderator-module",
@@ -98,7 +79,6 @@ int = [
 all-group-features-need-admin = []
 configure-channels = []
 
-contract-logs-module = ["tearbot-common/contract-logs-module", "contract-logs"]
 ft-buybot-module = [
     "tearbot-common/ft-buybot-module",
     "ft-buybot",
@@ -110,13 +90,11 @@ new-liquidity-pools-module = [
     "new-tokens?/new-liquidity-pools",
 ]
 nft-buybot-module = ["tearbot-common/nft-buybot-module", "nft-buybot"]
-potlock-module = ["tearbot-common/potlock-module", "potlock"]
 price-alerts-module = [
     "tearbot-common/price-alerts-module",
     "price-alerts",
     "new-tokens?/price-alerts",
 ]
-socialdb-module = ["tearbot-common/socialdb-module", "socialdb"]
 new-tokens-module = ["tearbot-common/new-tokens-module", "new-tokens"]
 utilities-module = [
     "tearbot-common/utilities-module",
@@ -125,14 +103,6 @@ utilities-module = [
     "new-tokens?/utilities",
 ]
 ai-moderator-module = ["tearbot-common/ai-moderator-module", "ai-moderator"]
-burrow-liquidations-module = [
-    "tearbot-common/burrow-liquidations-module",
-    "burrow-liquidations",
-]
-house-of-stake-module = [
-    "tearbot-common/house-of-stake-module",
-    "house-of-stake",
-]
 price-commands-module = [
     "tearbot-common/price-commands-module",
     "price-commands",
@@ -156,5 +126,3 @@ wallet-tracking-module = [
 ]
 explorer-module = ["tearbot-common/explorer-module", "explorer"]
 tip-bot-module = ["tearbot-common/tip-bot-module", "tip-bot"]
-raid-bot-module = ["tearbot-common/raid-bot-module", "raid-bot"]
-subscription-lists-module = ["tearbot-common/subscription-lists-module", "subscription-lists"]

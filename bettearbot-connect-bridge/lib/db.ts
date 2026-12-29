@@ -13,7 +13,6 @@ const fetchWithTimeout: typeof fetch = (url, options) =>
   fetch(url, { ...options, cache: 'no-store', signal: AbortSignal.timeout(10_000) });
 
 export interface Connection {
-  x_user_id: string | null;
   near_account_id: string | null;
 }
 
@@ -22,36 +21,17 @@ export async function getConnection(telegramUserId: string): Promise<Connection 
   return await store('connections').get(telegramUserId, { type: 'json' });
 }
 
-export async function saveXConnection(telegramUserId: string, xUserId: string): Promise<void> {
-  const connection = await getConnection(telegramUserId);
-  await saveConnection(telegramUserId, {
-    x_user_id: xUserId,
-    near_account_id: connection?.near_account_id ?? null,
-  });
-}
-
 export async function saveNearConnection(
   telegramUserId: string,
   nearAccountId: string
 ): Promise<void> {
-  const connection = await getConnection(telegramUserId);
-  await saveConnection(telegramUserId, {
-    x_user_id: connection?.x_user_id ?? null,
-    near_account_id: nearAccountId,
-  });
-}
-
-export async function deleteXConnection(telegramUserId: string): Promise<void> {
-  const connection = await getConnection(telegramUserId);
-  if (connection) {
-    await saveConnection(telegramUserId, { ...connection, x_user_id: null });
-  }
+  await saveConnection(telegramUserId, { near_account_id: nearAccountId });
 }
 
 export async function deleteNearConnection(telegramUserId: string): Promise<void> {
   const connection = await getConnection(telegramUserId);
   if (connection) {
-    await saveConnection(telegramUserId, { ...connection, near_account_id: null });
+    await saveConnection(telegramUserId, { near_account_id: null });
   }
 }
 

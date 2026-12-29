@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { deleteXConnection, deleteNearConnection } from '@/lib/db';
+import { deleteNearConnection } from '@/lib/db';
 import { getSession } from '@/lib/session';
 
 export async function POST(request: NextRequest) {
@@ -7,7 +7,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { type } = body;
 
-    if (!type || !['x', 'near'].includes(type)) {
+    if (type !== 'near') {
       return NextResponse.json({ error: 'Invalid or missing type parameter' }, { status: 400 });
     }
 
@@ -16,11 +16,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
     }
 
-    if (type === 'x') {
-      await deleteXConnection(session.userId);
-    } else if (type === 'near') {
-      await deleteNearConnection(session.userId);
-    }
+    await deleteNearConnection(session.userId);
 
     return NextResponse.json({ success: true });
   } catch (error) {

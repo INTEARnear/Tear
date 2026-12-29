@@ -6,20 +6,10 @@ use std::time::Duration;
 
 #[cfg(feature = "ai-moderator-module")]
 use ai_moderator::AiModeratorModule;
-#[cfg(feature = "burrow-liquidations")]
-use burrow_liquidations::BurrowLiquidationsModule;
-#[cfg(feature = "contract-logs-module")]
-use contract_logs::ContractLogsModule;
-#[cfg(feature = "contract-logs-module")]
-use contract_logs::nep297::ContractLogsNep297Module;
-#[cfg(feature = "contract-logs-module")]
-use contract_logs::text::ContractLogsTextModule;
 #[cfg(feature = "explorer-module")]
 use explorer::ExplorerModule;
 #[cfg(feature = "ft-buybot-module")]
 use ft_buybot::FtBuybotModule;
-#[cfg(feature = "house-of-stake-module")]
-use house_of_stake::HouseOfStakeModule;
 use log::info;
 #[cfg(any(feature = "xeon", feature = "tear", feature = "int"))]
 use modules::hub::HubModule;
@@ -29,19 +19,11 @@ use new_liquidity_pools::NewLiquidityPoolsModule;
 use new_tokens::NewTokensModule;
 #[cfg(feature = "nft-buybot-module")]
 use nft_buybot::NftBuybotModule;
-#[cfg(feature = "potlock-module")]
-use potlock::PotlockModule;
 #[cfg(feature = "price-alerts-module")]
 use price_alerts::PriceAlertsModule;
 #[cfg(feature = "price-commands-module")]
 use price_commands::PriceCommandsModule;
-#[cfg(feature = "raid-bot-module")]
-use raid_bot::RaidBotModule;
 use reqwest::Url;
-#[cfg(feature = "socialdb-module")]
-use socialdb::SocialDBModule;
-#[cfg(feature = "subscription-lists-module")]
-use subscription_lists::SubscriptionListsModule;
 use tearbot_common::mongodb::options::ClientOptions;
 use tearbot_common::mongodb::{Client, Database};
 use tearbot_common::teloxide::adaptors::CacheMe;
@@ -151,17 +133,6 @@ fn main() -> Result<(), anyhow::Error> {
                         ))
                         .await;
                 }
-                #[cfg(feature = "potlock-module")]
-                {
-                    let potlock_module =
-                        Arc::new(PotlockModule::new(xeon.arc_clone_state()).await?);
-                    xeon.state()
-                        .add_bot_module::<PotlockModule>(Arc::clone(&potlock_module))
-                        .await;
-                    xeon.state()
-                        .add_indexer_event_handler::<PotlockModule>(Arc::clone(&potlock_module))
-                        .await;
-                }
                 #[cfg(feature = "ft-buybot-module")]
                 {
                     let ft_buybot_module =
@@ -214,45 +185,6 @@ fn main() -> Result<(), anyhow::Error> {
                         ))
                         .await;
                 }
-                #[cfg(feature = "contract-logs-module")]
-                {
-                    xeon.state().add_bot_module(ContractLogsModule).await;
-                    let contract_logs_text_module =
-                        Arc::new(ContractLogsTextModule::new(xeon.arc_clone_state()).await?);
-                    xeon.state()
-                        .add_bot_module::<ContractLogsTextModule>(Arc::clone(
-                            &contract_logs_text_module,
-                        ))
-                        .await;
-                    xeon.state()
-                        .add_indexer_event_handler::<ContractLogsTextModule>(Arc::clone(
-                            &contract_logs_text_module,
-                        ))
-                        .await;
-                    let contract_logs_nep297_module =
-                        Arc::new(ContractLogsNep297Module::new(xeon.arc_clone_state()).await?);
-                    xeon.state()
-                        .add_bot_module::<ContractLogsNep297Module>(Arc::clone(
-                            &contract_logs_nep297_module,
-                        ))
-                        .await;
-                    xeon.state()
-                        .add_indexer_event_handler::<ContractLogsNep297Module>(Arc::clone(
-                            &contract_logs_nep297_module,
-                        ))
-                        .await;
-                }
-                #[cfg(feature = "socialdb-module")]
-                {
-                    let socialdb_module =
-                        Arc::new(SocialDBModule::new(xeon.arc_clone_state()).await?);
-                    xeon.state()
-                        .add_bot_module::<SocialDBModule>(Arc::clone(&socialdb_module))
-                        .await;
-                    xeon.state()
-                        .add_indexer_event_handler::<SocialDBModule>(Arc::clone(&socialdb_module))
-                        .await;
-                }
                 #[cfg(feature = "ai-moderator-module")]
                 {
                     let ai_moderator_module =
@@ -263,34 +195,6 @@ fn main() -> Result<(), anyhow::Error> {
                     xeon.state()
                         .add_indexer_event_handler::<AiModeratorModule>(Arc::clone(
                             &ai_moderator_module,
-                        ))
-                        .await;
-                }
-                #[cfg(feature = "burrow-liquidations")]
-                {
-                    let burrow_liquidations_module =
-                        Arc::new(BurrowLiquidationsModule::new(xeon.arc_clone_state()).await?);
-                    xeon.state()
-                        .add_bot_module::<BurrowLiquidationsModule>(Arc::clone(
-                            &burrow_liquidations_module,
-                        ))
-                        .await;
-                    xeon.state()
-                        .add_indexer_event_handler::<BurrowLiquidationsModule>(Arc::clone(
-                            &burrow_liquidations_module,
-                        ))
-                        .await;
-                }
-                #[cfg(feature = "house-of-stake-module")]
-                {
-                    let house_of_stake_module =
-                        Arc::new(HouseOfStakeModule::new(xeon.arc_clone_state()).await?);
-                    xeon.state()
-                        .add_bot_module::<HouseOfStakeModule>(Arc::clone(&house_of_stake_module))
-                        .await;
-                    xeon.state()
-                        .add_indexer_event_handler::<HouseOfStakeModule>(Arc::clone(
-                            &house_of_stake_module,
                         ))
                         .await;
                 }
@@ -330,18 +234,6 @@ fn main() -> Result<(), anyhow::Error> {
                 {
                     xeon.state()
                         .add_bot_module(TipBotModule::new(xeon.arc_clone_state()).await?)
-                        .await;
-                }
-                #[cfg(feature = "raid-bot-module")]
-                {
-                    xeon.state()
-                        .add_bot_module(RaidBotModule::new(xeon.arc_clone_state()).await?)
-                        .await;
-                }
-                #[cfg(feature = "subscription-lists-module")]
-                {
-                    xeon.state()
-                        .add_bot_module(SubscriptionListsModule::new(xeon.arc_clone_state()).await?)
                         .await;
                 }
             }

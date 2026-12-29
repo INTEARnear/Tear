@@ -2,7 +2,7 @@ cargo-features = ["profile-rustflags"]
 
 [workspace]
 resolver = "2"
-members = ["tearbot", "wallet-tracking", "explorer", "tip-bot", "raid-bot", "house-of-stake", "subscription-lists"]
+members = ["tearbot", "wallet-tracking", "explorer", "tip-bot"]
 
 [workspace.package]
 version = "0.1.0"
@@ -31,7 +31,6 @@ near-primitives = "0.39"
 inindexer = { git = "https://github.com/INTEARnear/inindexer" }
 intear-events = { git = "https://github.com/INTEARnear/intear-events" }
 futures-util = "0.3.30"
-semver = "1.0.23"
 dotenvy = "0.15.7"
 itertools = "0.14.0"
 simple_logger = "5.0.0"

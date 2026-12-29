@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 interface UserResponse {
   userId: string;
   name: string;
-  x: string | null;
   near: string | null;
 }
 
@@ -15,43 +14,14 @@ export default function Home() {
     | 'loading'
     | 'verified'
     | 'error'
-    | 'disconnecting-x'
     | 'disconnecting-near'
     | 'connecting-near'
     | 'near-signed-in'
     | 'verifying-near'
   >('loading');
   const [data, setData] = useState<UserResponse | null>(null);
-  const [xUserId, setXUserId] = useState<string | null>(null);
   const [nearAccountId, setNearAccountId] = useState<string | null>(null);
   const [nearWallet, setNearWallet] = useState<NearWalletBase | null>(null);
-
-  const handleDisconnectX = async () => {
-    setState('disconnecting-x');
-    try {
-      const response = await fetch('/api/disconnect', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ type: 'x' }),
-      });
-
-      if (response.ok) {
-        setXUserId(null);
-        setState('verified');
-      } else if (response.status === 401) {
-        setState('error');
-      } else {
-        setState('verified');
-        alert('Failed to disconnect. Please try again.');
-      }
-    } catch (error) {
-      console.error('Disconnect error:', error);
-      setState('verified');
-      alert('Failed to disconnect. Please try again.');
-    }
-  };
 
   const handleDisconnectNear = async () => {
     setState('disconnecting-near');
@@ -184,7 +154,6 @@ export default function Home() {
 
         const user: UserResponse = await res.json();
         setData(user);
-        setXUserId(user.x);
         setNearAccountId(user.near);
         setState('verified');
       })
@@ -220,36 +189,7 @@ export default function Home() {
     <main className="flex min-h-screen flex-col items-center justify-center p-4 md:p-24 bg-linear-to-b from-blue-50 to-blue-100">
       <div className="bg-white rounded-lg shadow-xl p-6 md:p-12 max-w-2xl w-full mx-4">
         <h1 className="text-3xl md:text-5xl font-bold text-gray-900 mb-3 md:mb-4 text-center">Hello, {data?.name}</h1>
-        <p className="text-sm md:text-base text-gray-600 mb-6 md:mb-8 text-center">Connect your accounts to BettearBot</p>
-
-        {/* X Connection */}
-        <div className="mb-4 md:mb-6 p-4 md:p-6 border border-gray-200 rounded-lg">
-          <div className="flex items-center justify-between mb-3 md:mb-4">
-            <h2 className="text-xl md:text-2xl font-semibold text-gray-900">X</h2>
-            {xUserId && <div className="text-green-500 text-xl md:text-2xl">✓</div>}
-          </div>
-          {xUserId ? (
-            <>
-              <div className="bg-gray-50 rounded-lg p-3 md:p-4 mb-3 md:mb-4">
-                <p className="text-gray-600 text-xs md:text-sm mb-1">X Connected</p>
-              </div>
-              <button
-                onClick={handleDisconnectX}
-                disabled={state === 'disconnecting-x'}
-                className="w-full bg-red-600 hover:bg-red-700 disabled:bg-gray-400 text-white font-semibold px-4 md:px-6 py-2.5 md:py-3 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed text-sm md:text-base"
-              >
-                {state === 'disconnecting-x' ? 'Disconnecting...' : 'Disconnect X'}
-              </button>
-            </>
-          ) : (
-            <a
-              href="/api/auth"
-              className="block w-full text-center bg-black hover:bg-gray-800 text-white font-semibold px-4 md:px-6 py-2.5 md:py-3 rounded-lg transition-colors text-sm md:text-base"
-            >
-              Connect X
-            </a>
-          )}
-        </div>
+        <p className="text-sm md:text-base text-gray-600 mb-6 md:mb-8 text-center">Connect your NEAR account to BettearBot</p>
 
         {/* NEAR Connection */}
         <div className="p-4 md:p-6 border border-gray-200 rounded-lg">

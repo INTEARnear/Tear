@@ -31,10 +31,7 @@ use tearbot_common::utils::{
     rpc::account_exists,
 };
 use tearbot_common::{
-    bot_commands::{
-        ConnectedAccounts, ConnectedNearAccount, MessageCommand, TgCommand, UsersByNearAccount,
-        UsersByXAccount, XId,
-    },
+    bot_commands::{ConnectedAccounts, ConnectedNearAccount, MessageCommand, TgCommand},
     mongodb::bson::DateTime,
     teloxide::{
         prelude::{ChatId, Message, Requester, UserId},
@@ -62,7 +59,7 @@ use tearbot_common::{
 use tearbot_common::{tgbot::BASE_REFERRAL_SHARE, utils::tokens::format_account_id};
 use tearbot_common::{tgbot::NotificationDestination, utils::tokens::format_tokens};
 use tearbot_common::{
-    utils::{SLIME_USER_ID, apis::get_x_username, tokens::MEME_COOKING_CONTRACT_ID},
+    utils::{SLIME_USER_ID, tokens::MEME_COOKING_CONTRACT_ID},
     xeon::Resource,
 };
 use tokio::sync::Mutex;
@@ -139,59 +136,6 @@ impl XeonBotModule for HubModule {
             .await;
 
         let connected_accounts_clone = Arc::clone(&self.connected_accounts);
-        self.xeon
-            .provide_resource(move |x_id: XId| {
-                let connected_accounts = Arc::clone(&connected_accounts_clone);
-                Box::pin(async move {
-                    let mut accounts = Vec::new();
-                    for (user_id, connected_accounts) in tokio::spawn(async move {
-                        connected_accounts
-                            .values()
-                            .await
-                            .expect("Failed to get connected accounts")
-                            .map(|entry| (*entry.key(), entry.value().clone()))
-                            .collect::<Vec<_>>()
-                    })
-                    .await
-                    .expect("Failed to get connected accounts")
-                    {
-                        if connected_accounts.x == Some(x_id.clone()) {
-                            accounts.push(user_id);
-                        }
-                    }
-                    log::info!("Users by X account: {} -> {:?}", x_id.0, accounts);
-                    Some(Box::new(UsersByXAccount(accounts)))
-                })
-            })
-            .await;
-
-        let connected_accounts_clone = Arc::clone(&self.connected_accounts);
-        self.xeon
-            .provide_resource(move |near_account: ConnectedNearAccount| {
-                let connected_accounts = Arc::clone(&connected_accounts_clone);
-                Box::pin(async move {
-                    let mut accounts = Vec::new();
-                    for (user_id, connected_accounts) in tokio::spawn(async move {
-                        connected_accounts
-                            .values()
-                            .await
-                            .expect("Failed to get connected accounts")
-                            .map(|entry| (*entry.key(), entry.value().clone()))
-                            .collect::<Vec<_>>()
-                    })
-                    .await
-                    .expect("Failed to get connected accounts")
-                    {
-                        if connected_accounts.near == Some(near_account.clone()) {
-                            accounts.push(user_id);
-                        }
-                    }
-                    Some(Box::new(UsersByNearAccount(accounts)))
-                })
-            })
-            .await;
-
-        let connected_accounts_clone = Arc::clone(&self.connected_accounts);
         let open_connect_links_clone = Arc::clone(&self.open_connect_links);
         let xeon_clone = Arc::clone(&self.xeon);
         tokio::spawn(async move {
@@ -222,45 +166,23 @@ impl XeonBotModule for HubModule {
                         continue;
                     }
 
-                    let mut connected = connected_accounts_clone
+                    let connected = connected_accounts_clone
                         .get(&user_id)
                         .await
                         .unwrap_or_default();
 
-                    let mut x_changed = false;
-                    let mut near_disconnected = false;
-
-                    if let Some(x_user_id) = bridge_connection.x {
-                        let new_x = Some(XId(x_user_id.clone()));
-                        if connected.x != new_x {
-                            x_changed = true;
-                            connected.x = new_x;
-                        }
-                    } else {
-                        if connected.x.is_some() {
-                            x_changed = true;
-                            connected.x = None;
-                        }
-                    }
-
                     let bridge_near = bridge_connection.near.map(ConnectedNearAccount);
-                    if bridge_near.is_none() && connected.near.is_some() {
-                        near_disconnected = true;
-                        connected.near = None;
-                    }
+                    let near_disconnected = bridge_near.is_none() && connected.near.is_some();
                     let new_unconfirmed_near =
                         bridge_near.filter(|account| connected.near.as_ref() != Some(account));
                     let unconfirmed_near_changed =
                         connected.unconfirmed_near != new_unconfirmed_near;
 
-                    if x_changed || near_disconnected || unconfirmed_near_changed {
+                    if near_disconnected || unconfirmed_near_changed {
                         if let Err(e) = connected_accounts_clone
                             .edit(
                                 user_id,
                                 |saved| {
-                                    if x_changed {
-                                        saved.x = connected.x.clone();
-                                    }
                                     if near_disconnected {
                                         saved.near = None;
                                     }
@@ -293,67 +215,20 @@ impl XeonBotModule for HubModule {
                             });
                         }
 
-                        if let Some(bot_id) = main_bot_id {
-                            if let Some(bot) = xeon_clone.bot(&bot_id) {
-                                let mut changes = Vec::new();
-                                let mut errors = Vec::new();
-
-                                if x_changed {
-                                    if let Some(x_id) = &connected.x {
-                                        match get_x_username(x_id.0.clone()).await {
-                                            Ok(x_username) => {
-                                                changes.push(format!(
-                                                    "X: x\\.com/{}",
-                                                    markdown::escape(&x_username)
-                                                ));
-                                            }
-                                            Err(e) => {
-                                                log::warn!("Failed to fetch X username: {e:?}");
-                                                errors.push(format!(
-                                                    "X: {}",
-                                                    markdown::escape(&e.to_string())
-                                                ));
-                                            }
-                                        }
-                                    } else {
-                                        changes.push("X: Disconnected".to_string());
-                                    }
-                                }
-
-                                if near_disconnected {
-                                    changes.push("NEAR: Disconnected".to_string());
-                                }
-
-                                if !changes.is_empty() || !errors.is_empty() {
-                                    let mut message =
-                                        "Your connected accounts have been updated:\n".to_string();
-                                    for change in changes {
-                                        message.push_str(&format!("• {}\n", change));
-                                    }
-                                    if !errors.is_empty() {
-                                        message.push_str("\n⚠️ Errors:\n");
-                                        for error in errors {
-                                            message.push_str(&format!("• {}\n", error));
-                                        }
-                                    }
-
-                                    let reply_markup =
-                                        InlineKeyboardMarkup::new(Vec::<Vec<_>>::new());
-                                    if let Err(e) = bot
-                                        .send_text_message(
-                                            ChatId(user_id.0 as i64).into(),
-                                            message,
-                                            reply_markup,
-                                        )
-                                        .await
-                                    {
-                                        log::warn!(
-                                            "Failed to send connection update notification to user {}: {e:?}",
-                                            user_id
-                                        );
-                                    }
-                                }
-                            }
+                        if near_disconnected
+                            && let Some(bot_id) = main_bot_id
+                            && let Some(bot) = xeon_clone.bot(&bot_id)
+                            && let Err(err) = bot
+                                .send_text_message(
+                                    ChatId(user_id.0 as i64).into(),
+                                    "Your NEAR account has been disconnected".to_string(),
+                                    InlineKeyboardMarkup::new(Vec::<Vec<_>>::new()),
+                                )
+                                .await
+                        {
+                            log::warn!(
+                                "Failed to tell {user_id} that their NEAR account is disconnected: {err:?}"
+                            );
                         }
                     }
                 }
@@ -966,27 +841,6 @@ impl XeonBotModule for HubModule {
                             .await?;
                     }
                 }
-                #[cfg(feature = "potlock-module")]
-                if text == "/potlock" {
-                    for module in bot.xeon().bot_modules().await.iter() {
-                        module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
-                                    user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::PotlockNotificationsSettings(chat_id.into()),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
-                            .await?;
-                    }
-                }
                 #[cfg(feature = "price-alerts-module")]
                 if text == "/pricealerts" {
                     for module in bot.xeon().bot_modules().await.iter() {
@@ -1043,92 +897,6 @@ impl XeonBotModule for HubModule {
                                     None,
                                     &bot.to_callback_data(
                                         &TgCommand::NewLPNotificationsSettings(chat_id.into()),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
-                            .await?;
-                    }
-                }
-                #[cfg(feature = "socialdb-module")]
-                if text == "/nearsocial" {
-                    for module in bot.xeon().bot_modules().await.iter() {
-                        module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
-                                    user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::SocialDBNotificationsSettings(chat_id.into()),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
-                            .await?;
-                    }
-                }
-                #[cfg(feature = "contract-logs-module")]
-                if text == "/contractlogs" || text == "/logs" {
-                    for module in bot.xeon().bot_modules().await.iter() {
-                        module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
-                                    user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::ContractLogsNotificationsSettings(
-                                            chat_id.into(),
-                                        ),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
-                            .await?;
-                    }
-                }
-                #[cfg(feature = "contract-logs-module")]
-                if text == "/textlogs" {
-                    for module in bot.xeon().bot_modules().await.iter() {
-                        module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
-                                    user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::CustomLogsNotificationsText(chat_id.into()),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
-                            .await?;
-                    }
-                }
-                #[cfg(feature = "contract-logs-module")]
-                if text == "/nep297" {
-                    for module in bot.xeon().bot_modules().await.iter() {
-                        module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
-                                    user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::CustomLogsNotificationsNep297(chat_id.into()),
                                         user_id,
                                     )
                                     .await,
@@ -1339,31 +1107,6 @@ impl XeonBotModule for HubModule {
                         }
                     }
                 }
-                #[cfg(feature = "potlock-module")]
-                if let Some(target_chat_id) = data.strip_prefix("potlock-") {
-                    if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
-                        for module in bot.xeon().bot_modules().await.iter() {
-                            module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
-                                        user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::PotlockNotificationsSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
-                                .await?;
-                        }
-                    }
-                }
                 #[cfg(feature = "price-alerts-module")]
                 if let Some(target_chat_id) = data.strip_prefix("pricealerts-") {
                     if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
@@ -1427,106 +1170,6 @@ impl XeonBotModule for HubModule {
                                         None,
                                         &bot.to_callback_data(
                                             &TgCommand::NewLPNotificationsSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
-                                .await?;
-                        }
-                    }
-                }
-                #[cfg(feature = "socialdb-module")]
-                if let Some(target_chat_id) = data.strip_prefix("nearsocial-") {
-                    if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
-                        for module in bot.xeon().bot_modules().await.iter() {
-                            module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
-                                        user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::SocialDBNotificationsSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
-                                .await?;
-                        }
-                    }
-                }
-                #[cfg(feature = "contract-logs-module")]
-                if let Some(target_chat_id) = data.strip_prefix("contractlogs-") {
-                    if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
-                        for module in bot.xeon().bot_modules().await.iter() {
-                            module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
-                                        user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::ContractLogsNotificationsSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
-                                .await?;
-                        }
-                    }
-                }
-                #[cfg(feature = "contract-logs-module")]
-                if let Some(target_chat_id) = data.strip_prefix("textlogs-") {
-                    if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
-                        for module in bot.xeon().bot_modules().await.iter() {
-                            module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
-                                        user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::CustomLogsNotificationsText(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
-                                .await?;
-                        }
-                    }
-                }
-                #[cfg(feature = "contract-logs-module")]
-                if let Some(target_chat_id) = data.strip_prefix("nep297-") {
-                    if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
-                        for module in bot.xeon().bot_modules().await.iter() {
-                            module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
-                                        user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::CustomLogsNotificationsNep297(
                                                 ChatId(target_chat_id).into(),
                                             ),
                                             user_id,
@@ -2828,24 +2471,11 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
         if !context.chat_id().is_user() {
             return Ok(());
         }
-        let x_id = self
-            .connected_accounts
-            .get(&context.user_id())
-            .await
-            .and_then(|c| c.x);
         let link_expires_at = Utc::now() + TimeDelta::hours(1);
         let mut message = format!(
-            "Click the button below to connect your X and NEAR accounts\\. *Make sure to use a real browser and not Telegram's built\\-in browser\\.* If it opens in Telegram, copy the link from the button instead\\. The link works until {}, don't share it with anyone\\.\n",
+            "Click the button below to connect your NEAR account\\. *Make sure to use a real browser and not Telegram's built\\-in browser\\.* If it opens in Telegram, copy the link from the button instead\\. The link works until {}, don't share it with anyone\\.\n",
             format_date_time(link_expires_at)
         );
-        if let Some(x_id) = x_id {
-            if let Ok(x_username) = get_x_username(x_id.0).await {
-                message += &format!(
-                    "\nConnected X account: x\\.com/{}",
-                    markdown::escape(&x_username)
-                );
-            }
-        }
         let mut buttons = Vec::new();
         if let Some(connected) = self.connected_accounts.get(&context.user_id()).await {
             if let Some(near_account_id) = connected.near {
@@ -2882,7 +2512,7 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
             .await?;
         buttons.extend(vec![
             vec![InlineKeyboardButton::url(
-                "Connect Accounts",
+                "Connect Account",
                 format!(
                     "https://connect.intea.rs/api/session?token={}",
                     connection_token(
@@ -3062,51 +2692,16 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                 }
             }
         }
+        #[cfg(feature = "tip-bot-module")]
         if !target_chat_id.is_user() {
-            #[cfg(any(feature = "tip-bot-module", feature = "raid-bot-module"))]
-            {
-                let mut row = Vec::new();
-                #[cfg(feature = "tip-bot-module")]
-                {
-                    row.push(InlineKeyboardButton::callback(
-                        "💁 Tip Bot",
-                        context
-                            .to_callback_data(&TgCommand::TipBotChatSettings {
-                                target_chat_id: target_chat_id.chat_id(),
-                            })
-                            .await,
-                    ));
-                }
-                #[cfg(feature = "raid-bot-module")]
-                {
-                    let chat = context
-                        .bot()
-                        .bot()
-                        .get_chat(target_chat_id.chat_id())
-                        .await?;
-                    if let tearbot_common::teloxide::types::ChatFullInfoKind::Public(chat) =
-                        chat.kind
-                    {
-                        if let tearbot_common::teloxide::types::ChatFullInfoPublicKind::Group(_)
-                        | tearbot_common::teloxide::types::ChatFullInfoPublicKind::Supergroup(
-                            _,
-                        ) = chat.kind
-                        {
-                            if target_chat_id.thread_id().is_none() {
-                                row.push(InlineKeyboardButton::callback(
-                                    "💬 Raid Bot",
-                                    context
-                                        .to_callback_data(&TgCommand::RaidBotChatSettings {
-                                            target_chat_id: target_chat_id.chat_id(),
-                                        })
-                                        .await,
-                                ));
-                            }
-                        }
-                    }
-                }
-                buttons.push(row);
-            }
+            buttons.push(vec![InlineKeyboardButton::callback(
+                "💁 Tip Bot",
+                context
+                    .to_callback_data(&TgCommand::TipBotChatSettings {
+                        target_chat_id: target_chat_id.chat_id(),
+                    })
+                    .await,
+            )]);
         }
         if !target_chat_id.is_user() && target_chat_id.thread_id().is_none() {
             buttons.push(vec![InlineKeyboardButton::callback(
@@ -3156,7 +2751,6 @@ async fn ask_to_confirm_near_account(
 struct BridgeConnection {
     /// If the user has ever connected an account on the site
     is_known: bool,
-    x: Option<String>,
     near: Option<AccountId>,
 }
 
@@ -3229,13 +2823,6 @@ async fn create_notificatons_buttons(
             .to_callback_data(&TgCommand::PriceAlertsNotificationsSettings(target_chat_id))
             .await,
     ));
-    #[cfg(feature = "potlock-module")]
-    buttons.push(InlineKeyboardButton::callback(
-        "🥘 Potlock",
-        context
-            .to_callback_data(&TgCommand::PotlockNotificationsSettings(target_chat_id))
-            .await,
-    ));
     #[cfg(feature = "new-tokens-module")]
     buttons.push(InlineKeyboardButton::callback(
         "💎 New Tokens",
@@ -3250,48 +2837,11 @@ async fn create_notificatons_buttons(
             .to_callback_data(&TgCommand::NewLPNotificationsSettings(target_chat_id))
             .await,
     ));
-    #[cfg(feature = "socialdb-module")]
-    buttons.push(InlineKeyboardButton::callback(
-        "🔔 Near.social",
-        context
-            .to_callback_data(&TgCommand::SocialDBNotificationsSettings(target_chat_id))
-            .await,
-    ));
-    #[cfg(feature = "contract-logs-module")]
-    buttons.push(InlineKeyboardButton::callback(
-        "📜 Contract Logs",
-        context
-            .to_callback_data(&TgCommand::ContractLogsNotificationsSettings(
-                target_chat_id,
-            ))
-            .await,
-    ));
-    #[cfg(feature = "burrow-liquidations-module")]
-    buttons.push(InlineKeyboardButton::callback(
-        "🏦 Burrow Liq",
-        context
-            .to_callback_data(&TgCommand::BurrowLiquidationsSettings(target_chat_id))
-            .await,
-    ));
     #[cfg(feature = "wallet-tracking-module")]
     buttons.push(InlineKeyboardButton::callback(
         "💼 Track Wallet",
         context
             .to_callback_data(&TgCommand::WalletTrackingSettings(target_chat_id))
-            .await,
-    ));
-    #[cfg(feature = "house-of-stake-module")]
-    buttons.push(InlineKeyboardButton::callback(
-        "🏦 House of Stake",
-        context
-            .to_callback_data(&TgCommand::HouseOfStakeSettings(target_chat_id))
-            .await,
-    ));
-    #[cfg(feature = "subscription-lists-module")]
-    buttons.push(InlineKeyboardButton::callback(
-        "📬 Newsletters",
-        context
-            .to_callback_data(&TgCommand::SubscriptionListsSettings(target_chat_id))
             .await,
     ));
     Ok(buttons

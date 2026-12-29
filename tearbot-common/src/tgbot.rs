@@ -7,6 +7,7 @@ use std::{
     sync::atomic::AtomicUsize,
 };
 
+use bson::Bson;
 use chrono::{DateTime, Utc};
 use dashmap::DashMap;
 use log::warn;
@@ -131,7 +132,8 @@ pub struct BotData {
     animation_file_id_cache: PersistentCachedStore<String, FileId>,
     audio_file_id_cache: PersistentCachedStore<String, FileId>,
     callback_data_cache: PersistentCachedStore<String, String>,
-    message_commands: PersistentCachedStore<UserInChat, MessageCommand>,
+    /// Not `MessageCommand`, since a saved command can be from a module that doesn't exist anymore
+    message_commands: PersistentCachedStore<UserInChat, Bson>,
     messages_sent_in_5m: Arc<DashMap<ChatId, AtomicUsize>>,
     messages_sent_in_1h: Arc<DashMap<ChatId, AtomicUsize>>,
     messages_sent_in_1d: Arc<DashMap<ChatId, AtomicUsize>>,
@@ -1244,12 +1246,18 @@ impl BotData {
         user_id: &UserId,
         in_chat_id: &ChatId,
     ) -> Option<MessageCommand> {
-        self.message_commands
+        let command = self
+            .message_commands
             .get(&UserInChat {
                 user_id: *user_id,
                 chat_id: *in_chat_id,
             })
-            .await
+            .await?;
+        bson::from_bson(command)
+            .inspect_err(|err| {
+                warn!("Ignored message command of user {user_id} in {in_chat_id}: {err:?}")
+            })
+            .ok()
     }
 
     pub async fn set_message_command(
@@ -1263,7 +1271,7 @@ impl BotData {
                     user_id,
                     chat_id: ChatId(user_id.0 as i64),
                 },
-                command,
+                command.into(),
             )
             .await?;
         Ok(())
@@ -1276,7 +1284,7 @@ impl BotData {
         command: MessageCommand,
     ) -> Result<(), anyhow::Error> {
         self.message_commands
-            .insert_or_update(UserInChat { user_id, chat_id }, command)
+            .insert_or_update(UserInChat { user_id, chat_id }, command.into())
             .await?;
         Ok(())
     }

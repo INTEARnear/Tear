@@ -10,7 +10,6 @@ use std::{
 };
 
 use bigdecimal::BigDecimal;
-use chrono::{DateTime, Utc};
 use inindexer::near_utils::{dec_format, dec_format_map};
 use mongodb::bson::Bson;
 use near_kit::signer::{InMemorySigner, PublicKey};
@@ -19,7 +18,6 @@ use near_primitives::{
     types::{AccountId, Balance},
 };
 use near_token::NearToken;
-use reqwest::Url;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "trading-bot-module")]
 use solana_sdk::pubkey::Pubkey;
@@ -100,26 +98,6 @@ pub enum TgCommand {
     NftNotificationsDisableSubscriptionTransfer(NotificationDestination, CollectionId),
     #[cfg(feature = "nft-buybot-module")]
     NftNotificationsEnableSubscriptionTransfer(NotificationDestination, CollectionId),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsSettings(NotificationDestination),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsProjects(NotificationDestination),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsAddProject(NotificationDestination),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsRemoveProject(NotificationDestination, AccountId),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsProject(NotificationDestination, AccountId),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsEnableAll(NotificationDestination),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsDisableAll(NotificationDestination),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsChangeAttachment(NotificationDestination),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsAttachmentSettings(NotificationDestination, PotlockAttachmentType),
-    #[cfg(feature = "potlock-module")]
-    CancelPotlockNotificationsAttachment(NotificationDestination),
     #[cfg(feature = "utilities-module")]
     UtilitiesFt100Holders(AccountId),
     #[cfg(feature = "utilities-module")]
@@ -308,129 +286,11 @@ pub enum TgCommand {
     NewLPNotificationsSetMaxAgeConfirm(NotificationDestination, std::time::Duration),
     #[cfg(feature = "new-liquidity-pools-module")]
     NewLPNotificationsResetMaxAge(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    ContractLogsNotificationsSettings(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextAddFilter(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextAddFilterConfirm(NotificationDestination, AccountId),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsText(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEdit(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditAccountId(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditAccountIdConfirm(NotificationDestination, usize, AccountId),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditPredecessorId(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditPredecessorIdConfirm(
-        NotificationDestination,
-        usize,
-        Option<AccountId>,
-    ),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditExactMatch(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditExactMatchConfirm(
-        NotificationDestination,
-        usize,
-        Option<String>,
-    ),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditStartsWith(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditStartsWithConfirm(
-        NotificationDestination,
-        usize,
-        Option<String>,
-    ),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditEndsWith(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditEndsWithConfirm(NotificationDestination, usize, Option<String>),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditContains(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditContainsConfirm(NotificationDestination, usize, Option<String>),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextRemoveOne(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextRemoveAll(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297AddFilter(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297Edit(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditAccountId(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditAccountIdConfirm(
-        NotificationDestination,
-        usize,
-        Option<AccountId>,
-    ),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditPredecessorId(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditPredecessorIdConfirm(
-        NotificationDestination,
-        usize,
-        Option<AccountId>,
-    ),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditStandard(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditStandardConfirm(
-        NotificationDestination,
-        usize,
-        Option<String>,
-    ),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditVersion(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditVersionConfirm(
-        NotificationDestination,
-        usize,
-        Option<WrappedVersionReq>,
-    ),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditEvent(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditEventConfirm(NotificationDestination, usize, Option<String>),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297RemoveOne(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297RemoveAll(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditNetwork(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditNetworkConfirm(NotificationDestination, usize, Option<bool>),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditNetwork(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditNetworkConfirm(NotificationDestination, usize, Option<bool>),
     EditChatPermissions(NotificationDestination),
     SetChatPermissions(NotificationDestination, ChatPermissionLevel),
     ChatPermissionsManageWhitelist(NotificationDestination, usize),
     ChatPermissionsAddToWhitelist(NotificationDestination),
     ChatPermissionsRemoveFromWhitelist(NotificationDestination, UserId),
-    #[cfg(feature = "socialdb-module")]
-    SocialDBNotificationsSettings(NotificationDestination),
-    #[cfg(feature = "socialdb-module")]
-    SocialDBNotificationsKeys(NotificationDestination),
-    #[cfg(feature = "socialdb-module")]
-    SocialDBNotificationsAddKey(NotificationDestination),
-    #[cfg(feature = "socialdb-module")]
-    SocialDBNotificationsAddKeyConfirm(NotificationDestination, serde_json::Value),
-    #[cfg(feature = "socialdb-module")]
-    SocialDBNotificationsRemoveKey(NotificationDestination, serde_json::Value),
-    #[cfg(feature = "socialdb-module")]
-    SocialDBNotificationsUnsubscribeFromEvent(NotificationDestination, NearSocialEvent),
-    #[cfg(feature = "socialdb-module")]
-    SocialDBNotificationsSubscribeToEvent(NotificationDestination, NearSocialEvent),
     #[cfg(feature = "new-tokens-module")]
     NewTokenNotificationsEnableMemeCooking(NotificationDestination),
     #[cfg(feature = "new-tokens-module")]
@@ -511,26 +371,6 @@ pub enum TgCommand {
     AiModeratorPromptConstructorAddOther(PromptBuilder),
     #[cfg(feature = "ai-moderator-module")]
     AiModeratorUndeleteMessage(ChatId, ChatId, ChatId, String, Attachment),
-    #[cfg(feature = "burrow-liquidations-module")]
-    BurrowLiquidationsSettings(NotificationDestination),
-    #[cfg(feature = "burrow-liquidations-module")]
-    BurrowLiquidationsRemove(NotificationDestination, AccountId),
-    #[cfg(feature = "burrow-liquidations-module")]
-    BurrowLiquidationsRemoveAll(NotificationDestination),
-    #[cfg(feature = "burrow-liquidations-module")]
-    BurrowLiquidationsAddAccount(NotificationDestination),
-    #[cfg(feature = "burrow-liquidations-module")]
-    BurrowLiquidationsAddAccountConfirm(NotificationDestination, AccountId),
-    #[cfg(feature = "house-of-stake-module")]
-    HouseOfStakeSettings(NotificationDestination),
-    #[cfg(feature = "house-of-stake-module")]
-    HouseOfStakeTogglePreScreening(NotificationDestination),
-    #[cfg(feature = "house-of-stake-module")]
-    HouseOfStakeToggleApprovedProposals(NotificationDestination),
-    #[cfg(feature = "house-of-stake-module")]
-    HouseOfStakeSetVoteAmount(NotificationDestination),
-    #[cfg(feature = "house-of-stake-module")]
-    HouseOfStakeSetVoteAmountConfirm(NotificationDestination, FtBalance),
     ReferralDashboard,
     ReferralWithdraw,
     OpenAccountConnectionMenu,
@@ -1160,125 +1000,6 @@ pub enum TgCommand {
     AiModeratorTopUp(ChatId),
     #[cfg(feature = "ai-moderator-module")]
     AiModeratorTopUpAmount(ChatId, u32),
-    #[cfg(feature = "raid-bot-module")]
-    RaidBotChatSettings {
-        target_chat_id: ChatId,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidBotToggleEnabled {
-        target_chat_id: ChatId,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidConfigFrequency {
-        tweet_url: Url,
-        target_likes: Option<usize>,
-        target_reposts: Option<usize>,
-        target_comments: Option<usize>,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidConfigSetRepostFrequency {
-        tweet_url: Url,
-        target_likes: Option<usize>,
-        target_reposts: Option<usize>,
-        target_comments: Option<usize>,
-        repost_interval: Option<Duration>,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidConfigPoints {
-        tweet_url: Url,
-        target_likes: Option<usize>,
-        target_reposts: Option<usize>,
-        target_comments: Option<usize>,
-        repost_interval: Option<Duration>,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidConfigDeadline {
-        tweet_url: Url,
-        target_likes: Option<usize>,
-        target_reposts: Option<usize>,
-        target_comments: Option<usize>,
-        repost_interval: Option<Duration>,
-        points_per_repost: Option<usize>,
-        points_per_comment: Option<usize>,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidConfigReview {
-        tweet_url: Url,
-        target_likes: Option<usize>,
-        target_reposts: Option<usize>,
-        target_comments: Option<usize>,
-        repost_interval: Option<Duration>,
-        deadline: Option<Duration>,
-        pinned: bool,
-        points_per_repost: Option<usize>,
-        points_per_comment: Option<usize>,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidConfigSavePreset {
-        tweet_url: Url,
-        target_likes: Option<usize>,
-        target_reposts: Option<usize>,
-        target_comments: Option<usize>,
-        repost_interval: Option<Duration>,
-        deadline: Option<Duration>,
-        pinned: bool,
-        points_per_repost: Option<usize>,
-        points_per_comment: Option<usize>,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidConfigConfirm {
-        tweet_url: Url,
-        target_likes: Option<usize>,
-        target_reposts: Option<usize>,
-        target_comments: Option<usize>,
-        repost_interval: Option<Duration>,
-        pinned: bool,
-        deadline: Option<DateTime<Utc>>,
-        points_per_repost: Option<usize>,
-        points_per_comment: Option<usize>,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidBotManagePresets {
-        target_chat_id: ChatId,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidBotDeletePreset {
-        target_chat_id: ChatId,
-        target_likes: Option<usize>,
-        target_reposts: Option<usize>,
-        target_comments: Option<usize>,
-        repost_interval: Option<Duration>,
-        deadline: Option<Duration>,
-        pinned: bool,
-        points_per_repost: Option<usize>,
-        points_per_comment: Option<usize>,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidBotLeaderboardResetSettings {
-        target_chat_id: ChatId,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidBotDownloadLeaderboard {
-        target_chat_id: ChatId,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidBotSetLeaderboardReset {
-        target_chat_id: ChatId,
-        reset_interval: Option<Duration>,
-    },
-    #[cfg(feature = "subscription-lists-module")]
-    SubscriptionListsSettings(NotificationDestination),
-    #[cfg(feature = "subscription-lists-module")]
-    SubscriptionListsToggle {
-        list: NewsletterList,
-        target_chat_id: NotificationDestination,
-    },
-    #[cfg(feature = "subscription-lists-module")]
-    SubscriptionListsAnnounceConfirm {
-        list: NewsletterList,
-        message_text: String,
-        attachment: Attachment,
-    },
     GenericDeleteCurrentMessage {
         allowed_user: Option<UserId>,
     },
@@ -1334,29 +1055,6 @@ pub struct BitteFunctionCallParams {
     pub deposit: FtBalance,
 }
 
-#[cfg(feature = "subscription-lists-module")]
-#[derive(Serialize, Deserialize, Clone, Debug, Copy, PartialEq, Eq, Hash)]
-pub enum NewsletterList {
-    EcosystemNews,
-    EventsAirdrops,
-    IRLEvents,
-    DevUpdates,
-    ValidatorUpdates,
-}
-
-#[cfg(feature = "subscription-lists-module")]
-impl NewsletterList {
-    pub fn list_display_name(&self) -> &'static str {
-        match self {
-            NewsletterList::EcosystemNews => "Ecosystem News",
-            NewsletterList::EventsAirdrops => "Events / Airdrops",
-            NewsletterList::IRLEvents => "IRL Events",
-            NewsletterList::DevUpdates => "Dev Updates",
-            NewsletterList::ValidatorUpdates => "Validator Updates",
-        }
-    }
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum MessageCommand {
     None,
@@ -1372,12 +1070,6 @@ pub enum MessageCommand {
     NftNotificationsEditButtons(NotificationDestination, CollectionId),
     #[cfg(feature = "nft-buybot-module")]
     NftNotificationsEditLinks(NotificationDestination, CollectionId),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsAddProject(NotificationDestination),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsSetAttachment(NotificationDestination, PotlockAttachmentType),
-    #[cfg(feature = "potlock-module")]
-    PotlockNotificationsSetProjectMinAmountUsd(NotificationDestination, AccountId),
     #[cfg(feature = "utilities-module")]
     UtilitiesFtInfo,
     #[cfg(feature = "utilities-module")]
@@ -1420,33 +1112,7 @@ pub enum MessageCommand {
     NewLPNotificationsAddToken(NotificationDestination),
     #[cfg(feature = "new-liquidity-pools-module")]
     NewLPNotificationsSetMaxAge(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextAddFilter(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditAccountId(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditPredecessorId(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditExactMatch(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditStartsWith(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditEndsWith(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsTextEditContains(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditAccountId(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditPredecessorId(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditStandard(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditVersion(NotificationDestination, usize),
-    #[cfg(feature = "contract-logs-module")]
-    CustomLogsNotificationsNep297EditEvent(NotificationDestination, usize),
     ChatPermissionsAddToWhitelist(NotificationDestination),
-    #[cfg(feature = "contract-logs-module")]
-    SocialDBNotificationsAddKey(NotificationDestination),
     #[cfg(feature = "ai-moderator-module")]
     AiModeratorFirstMessages(ChatId),
     #[cfg(feature = "ai-moderator-module")]
@@ -1469,10 +1135,6 @@ pub enum MessageCommand {
     AiModeratorTest(ChatId),
     #[cfg(feature = "ai-moderator-module")]
     AiModeratorPromptConstructorAddOther(PromptBuilder),
-    #[cfg(feature = "burrow-liquidations-module")]
-    BurrowLiquidationsAddAccount(NotificationDestination),
-    #[cfg(feature = "house-of-stake-module")]
-    HouseOfStakeSetVoteAmount(NotificationDestination),
     #[cfg(feature = "price-commands-module")]
     PriceCommandsSetToken(NotificationDestination),
     #[cfg(feature = "price-commands-module")]
@@ -1648,24 +1310,6 @@ pub enum MessageCommand {
     TipBotAddToken {
         target_chat_id: ChatId,
     },
-    #[cfg(feature = "raid-bot-module")]
-    RaidConfigureTargets {
-        tweet_url: Url,
-        setup_message_id: teloxide::types::MessageId,
-    },
-    #[cfg(feature = "raid-bot-module")]
-    RaidConfigurePoints {
-        tweet_url: Url,
-        target_likes: Option<usize>,
-        target_reposts: Option<usize>,
-        target_comments: Option<usize>,
-        repost_interval: Option<Duration>,
-        setup_message_id: teloxide::types::MessageId,
-    },
-    #[cfg(feature = "subscription-lists-module")]
-    SubscriptionListsAnnounce {
-        list: NewsletterList,
-    },
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -1677,33 +1321,6 @@ pub enum PaymentReference {
 impl From<MessageCommand> for Bson {
     fn from(command: MessageCommand) -> Self {
         mongodb::bson::to_bson(&command).unwrap()
-    }
-}
-
-#[cfg(feature = "contract-logs-module")]
-#[derive(Debug, Clone)]
-pub struct WrappedVersionReq(pub semver::VersionReq);
-
-#[cfg(feature = "contract-logs-module")]
-impl Serialize for WrappedVersionReq {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        self.0.to_string().serialize(serializer)
-    }
-}
-
-#[cfg(feature = "contract-logs-module")]
-impl<'de> Deserialize<'de> for WrappedVersionReq {
-    fn deserialize<D>(deserializer: D) -> Result<WrappedVersionReq, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let s: String = Deserialize::deserialize(deserializer)?;
-        Ok(WrappedVersionReq(
-            semver::VersionReq::parse(&s).map_err(serde::de::Error::custom)?,
-        ))
     }
 }
 
@@ -1952,14 +1569,6 @@ pub enum NftBuybotSettingsAttachment {
     FixedAnimation,
 }
 
-#[cfg(feature = "potlock-module")]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum PotlockAttachmentType {
-    None,
-    Photo,
-    Animation,
-}
-
 #[cfg(feature = "price-alerts-module")]
 #[derive(Debug, Clone, Serialize, Deserialize, Copy, PartialEq)]
 pub enum PriceAlertDirection {
@@ -2057,51 +1666,6 @@ impl PartialOrd for Threshold {
         match type_1.cmp(&type_2) {
             std::cmp::Ordering::Equal => value_1.partial_cmp(&value_2),
             other => Some(other),
-        }
-    }
-}
-
-#[cfg(feature = "socialdb-module")]
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
-pub enum NearSocialEvent {
-    Like,
-    Repost,
-    Comment,
-    Mention,
-    Follow,
-    Poke,
-    Dao,
-    Star,
-    Other,
-}
-
-#[cfg(feature = "socialdb-module")]
-impl NearSocialEvent {
-    pub fn all() -> std::collections::HashSet<Self> {
-        std::collections::HashSet::from_iter([
-            Self::Like,
-            Self::Repost,
-            Self::Comment,
-            Self::Mention,
-            Self::Follow,
-            Self::Poke,
-            Self::Dao,
-            Self::Star,
-            Self::Other,
-        ])
-    }
-
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Like => "Like",
-            Self::Repost => "Repost",
-            Self::Comment => "Comment",
-            Self::Mention => "Mention",
-            Self::Follow => "Follow / Unfollow",
-            Self::Poke => "Poke",
-            Self::Dao => "DAO",
-            Self::Star => "Star",
-            Self::Other => "Other",
         }
     }
 }
@@ -2363,7 +1927,6 @@ pub struct ConnectedAccounts {
     /// Connected on the site, but not confirmed in the bot yet
     #[serde(default)]
     pub unconfirmed_near: Option<ConnectedNearAccount>,
-    pub x: Option<XId>,
 }
 
 impl Resource for ConnectedAccounts {
@@ -2371,21 +1934,4 @@ impl Resource for ConnectedAccounts {
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
-pub struct XId(pub String);
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct UsersByXAccount(pub Vec<UserId>);
-
-impl Resource for UsersByXAccount {
-    type Key = XId;
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 pub struct ConnectedNearAccount(pub AccountId);
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct UsersByNearAccount(pub Vec<UserId>);
-
-impl Resource for UsersByNearAccount {
-    type Key = ConnectedNearAccount;
-}

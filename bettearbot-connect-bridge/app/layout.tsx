@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: 'BettearBot Connect',
-  description: 'Connect your X and NEAR accounts to BettearBot',
+  description: 'Connect your NEAR account to BettearBot',
 };
 
 export default function RootLayout({

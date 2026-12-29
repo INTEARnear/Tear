@@ -2,7 +2,7 @@
 
 SUBMODULE_PATH="./xeon-private-modules"
 
-declare -a SHIM_PACKAGES=("new-liquidity-pools" "nft-buybot" "potlock" "price-alerts" "socialdb" "new-tokens" "trading-bot")
+declare -a SHIM_PACKAGES=("new-liquidity-pools" "nft-buybot" "price-alerts" "new-tokens" "trading-bot")
 declare -a SHIM_FEATURES=("ft-buybot" "new-liquidity-pools" "price-alerts" "price-commands" "trading-bot" "utilities")
 
 if [ -f "$SUBMODULE_PATH/.git" ] || [ -d "$SUBMODULE_PATH/.git" ]; then
