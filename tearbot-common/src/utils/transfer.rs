@@ -1,17 +1,14 @@
-use std::{fmt::Display, sync::Arc, time::Duration};
+use std::{fmt::Display, time::Duration};
 
-use near_api::{
-    NetworkConfig, Transaction,
-    advanced::{ExecuteSignedTransaction, TransactionableOrSigned},
-    errors::{ExecuteTransactionError, RetryError, SendRequestError},
-    types::{
-        TxExecutionStatus,
-        transaction::result::{TransactionResult, TransactionResultError},
-    },
+use near_kit::{
+    Near, SigningNear,
+    protocol::Action,
+    rpc::{FinalExecutionOutcome, OutcomeError, RetryConfig, RpcError},
+    transaction::ExecutedOptimistic,
 };
-use near_openapi_types::RpcTransactionError;
+use near_primitives::types::AccountId;
 
-use super::rpc::rpc;
+use super::{NEAR_RPC_TRANSPORT, rpc::rpc};
 
 #[derive(Debug)]
 pub enum TransferError {
@@ -38,58 +35,39 @@ impl std::error::Error for TransferError {
     }
 }
 
-impl From<TransactionResultError> for TransferError {
-    fn from(err: TransactionResultError) -> Self {
-        let error = anyhow::anyhow!("{err}");
+impl From<OutcomeError> for TransferError {
+    fn from(err: OutcomeError) -> Self {
         match err {
-            TransactionResultError::Failure(_) => Self::NotSent(error),
-            TransactionResultError::Pending(_) => Self::Unknown(error),
+            OutcomeError::ActionFailed(_) | OutcomeError::InvalidTx(_) => Self::NotSent(err.into()),
+            _ => Self::Unknown(err.into()),
         }
     }
 }
 
 /// Each RPC is tried separately, because an RPC that is behind can reject a transaction that another one
-/// has already accepted, and near-api only returns the last error.
+/// has already accepted, and near-kit only returns the last error.
 pub async fn send_transfer(
-    transaction: ExecuteSignedTransaction,
-    network: &NetworkConfig,
-) -> Result<TransactionResult, TransferError> {
-    let transaction = transaction
-        .presign_with(network)
+    sender: &SigningNear<ExecutedOptimistic>,
+    receiver_id: &AccountId,
+    action: Action,
+) -> Result<FinalExecutionOutcome, TransferError> {
+    let signed = sender
+        .sign(receiver_id, vec![action])
         .await
         .map_err(|err| TransferError::NotSent(err.into()))?;
-    let TransactionableOrSigned::Signed((signed, _)) = transaction.transaction else {
-        unreachable!("Presigned transaction must be signed");
-    };
     let hash = signed.get_hash();
-    let sender = signed.transaction.signer_id().clone();
-    let receiver = signed.transaction.receiver_id().clone();
 
     let mut errors = Vec::new();
-    for endpoint in &network.rpc_endpoints {
-        let single_try = NetworkConfig {
-            rpc_endpoints: vec![endpoint.clone().with_retries(1)],
-            ..network.clone()
-        };
-        let result = ExecuteSignedTransaction {
-            transaction: TransactionableOrSigned::Signed((
-                signed.clone(),
-                Box::new(Transaction::construct(sender.clone(), receiver.clone())),
-            )),
-            signer: Arc::clone(&transaction.signer),
-            wait_until: TxExecutionStatus::ExecutedOptimistic,
-        }
-        .send_to(&single_try)
-        .await;
-        match result {
-            Ok(result) => return Ok(result),
+    for endpoint in sender.near().rpc().endpoints() {
+        let single_try = Near::custom(endpoint.clone(), sender.near().chain_id())
+            .transport(NEAR_RPC_TRANSPORT.clone())
+            .retry_config(RetryConfig::none())
+            .build();
+        match single_try.send_signed::<ExecutedOptimistic>(&signed).await {
+            Ok(outcome) => return Ok(outcome),
             Err(err) => {
-                let was_rejected = matches!(
-                    err,
-                    ExecuteTransactionError::TransactionError(RetryError::Critical(
-                        SendRequestError::ServerError(RpcTransactionError::InvalidTransaction(_))
-                    ))
-                );
+                let was_rejected = matches!(err, near_kit::Error::InvalidTx(_))
+                    || matches!(err.as_rpc(), Some(RpcError::InvalidTxUnparsed { .. }));
                 if was_rejected && errors.is_empty() {
                     return Err(TransferError::NotSent(err.into()));
                 }
@@ -105,7 +83,7 @@ pub async fn send_transfer(
             "id": "dontcare",
             "method": "tx",
             "params": {
-                "sender_account_id": sender,
+                "sender_account_id": sender.account_id(),
                 "tx_hash": hash.to_string(),
                 "wait_until": "NONE",
             }
@@ -113,10 +91,11 @@ pub async fn send_transfer(
         .await
         .is_ok();
         if is_in_block {
-            return Transaction::status(sender, hash)
-                .fetch_from(network)
+            return sender
+                .near()
+                .tx_status(&hash, sender.account_id())
+                .wait_until::<ExecutedOptimistic>()
                 .await
-                .map(|result| TransactionResult::Full(Box::new(result)))
                 .map_err(|err| TransferError::Unknown(err.into()));
         }
     }

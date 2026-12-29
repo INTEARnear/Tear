@@ -16,7 +16,12 @@ pub mod transfer;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use near_api::{NetworkConfig, RPCEndpoint};
+use near_kit::{
+    Near, NearBuilder, SigningNear,
+    rpc::ReqwestTransport,
+    signer::{InMemorySigner, SecretKey},
+    transaction::ExecutedOptimistic,
+};
 use near_primitives::{hash::CryptoHash, types::AccountId};
 use serde::{Deserialize, Serialize};
 use teloxide::{prelude::UserId, types::ChatId, utils::markdown};
@@ -139,25 +144,46 @@ pub struct UserInChat {
 }
 
 lazy_static::lazy_static! {
-    pub static ref NETWORK_CONFIG: NetworkConfig = {
-        let mut rpc_endpoints = vec![
-            RPCEndpoint::new("https://rpc.intea.rs".parse().unwrap()),
-            RPCEndpoint::new("https://rpc.shitzuapes.xyz".parse().unwrap()),
-            RPCEndpoint::new("https://rpc.near.org".parse().unwrap()),
+    pub static ref NEAR_RPC_TRANSPORT: ReqwestTransport = ReqwestTransport::with_client(
+        near_kit::reqwest::Client::builder()
+            .timeout(Duration::from_secs(15))
+            .build()
+            .unwrap(),
+    );
+    pub static ref NEAR_CLIENT: Near = {
+        let mut rpc_urls = vec![
+            "https://rpc.intea.rs".to_string(),
+            "https://rpc.shitzuapes.xyz".to_string(),
+            "https://rpc.near.org".to_string(),
         ];
-        if let Ok(additional_rpc_endpoints) = std::env::var("RPC_URL") {
-            rpc_endpoints = [
-                additional_rpc_endpoints
+        if let Ok(additional_rpc_urls) = std::env::var("RPC_URL") {
+            rpc_urls = [
+                additional_rpc_urls
                     .split(',')
-                    .map(|s| RPCEndpoint::new(s.parse().unwrap()))
+                    .map(|s| s.to_string())
                     .collect(),
-                rpc_endpoints,
+                rpc_urls,
             ]
             .concat();
         }
-        NetworkConfig {
-            rpc_endpoints,
-            ..NetworkConfig::mainnet()
-        }
+        let primary_rpc_url = rpc_urls.remove(0);
+        rpc_urls
+            .into_iter()
+            .fold(
+                Near::custom(primary_rpc_url, "mainnet"),
+                NearBuilder::fallback,
+            )
+            .transport(NEAR_RPC_TRANSPORT.clone())
+            .build()
     };
+}
+
+/// Transactions sent with it wait until they're executed, not until that's final
+pub fn signing_client(
+    account_id: &AccountId,
+    secret_key: &SecretKey,
+) -> SigningNear<ExecutedOptimistic> {
+    NEAR_CLIENT
+        .with_signer(InMemorySigner::new(account_id, secret_key.clone()))
+        .wait_until()
 }

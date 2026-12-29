@@ -10,10 +10,9 @@ use std::{
 use chrono::{DateTime, Utc};
 use dashmap::DashMap;
 use log::warn;
-use near_api::signer::Signer;
-use near_api::types::TxExecutionStatus;
-use near_api::{Contract, Tokens};
 use near_gas::NearGas;
+use near_kit::protocol::Action;
+use near_kit::standards::FungibleToken;
 use near_primitives::hash::CryptoHash;
 use near_primitives::types::AccountId;
 use near_token::NearToken;
@@ -21,7 +20,7 @@ use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use teloxide::payloads::SendMessageSetters;
 use teloxide::payloads::SendPhotoSetters;
-use teloxide::payloads::{AnswerCallbackQuerySetters, AnswerInlineQuerySetters, SendAudioSetters};
+use teloxide::payloads::{AnswerInlineQuerySetters, SendAudioSetters};
 use teloxide::payloads::{EditMessageTextSetters, SendDocumentSetters};
 use teloxide::prelude::CallbackQuery;
 use teloxide::prelude::Dispatcher;
@@ -52,7 +51,7 @@ use crate::utils::markdownv2;
 use crate::utils::rpc::view_cached_30s;
 use crate::utils::store::PersistentCachedStore;
 use crate::utils::tokens::{StringifiedBalance, WRAP_NEAR};
-use crate::utils::{NETWORK_CONFIG, UserInChat, format_duration};
+use crate::utils::{UserInChat, format_duration, signing_client};
 use crate::xeon::XeonState;
 
 macro_rules! attach_thread_id {
@@ -486,58 +485,30 @@ impl BotData {
         if referral_balance.is_empty() {
             return Err(anyhow::anyhow!("No referral rewards to pay"));
         }
+        let referral_account = signing_client(
+            &std::env::var("REFERRAL_ACCOUNT_ID")
+                .expect("REFERRAL_ACCOUNT_ID not set")
+                .parse()
+                .expect("Invalid REFERRAL_ACCOUNT_ID"),
+            &std::env::var("REFERRAL_PRIVATE_KEY")
+                .expect("REFERRAL_PRIVATE_KEY not set")
+                .parse()
+                .expect("Invalid REFERRAL_PRIVATE_KEY"),
+        );
         for (token_id, amount) in referral_balance {
             let tx = if token_id == WRAP_NEAR || token_id == "near" {
-                Tokens::account(
-                    std::env::var("REFERRAL_ACCOUNT_ID")
-                        .expect("REFERRAL_ACCOUNT_ID not set")
-                        .parse()
-                        .expect("Invalid REFERRAL_ACCOUNT_ID"),
-                )
-                .send_to(account_id.to_string().parse().unwrap())
-                .near(NearToken::from_yoctonear(amount.0))
-                .with_signer(
-                    Signer::from_secret_key(
-                        std::env::var("REFERRAL_PRIVATE_KEY")
-                            .expect("REFERRAL_PRIVATE_KEY not set")
-                            .parse()
-                            .expect("Invalid REFERRAL_PRIVATE_KEY"),
-                    )
-                    .unwrap(),
-                )
-                .wait_until(TxExecutionStatus::ExecutedOptimistic)
-                .send_to(&NETWORK_CONFIG)
-                .await?
+                referral_account
+                    .transaction(account_id)
+                    .add_action(Action::transfer(NearToken::from_yoctonear(amount.0)))
+                    .await?
             } else {
-                Contract(token_id.to_string().parse().unwrap())
-                    .call_function(
-                        "ft_transfer",
-                        serde_json::json!({
-                            "receiver_id": account_id.clone(),
-                            "amount": amount.0,
-                        }),
-                    )
-                    .transaction()
-                    .deposit(NearToken::from_yoctonear(1))
+                referral_account
+                    .contract::<FungibleToken>(&token_id)
+                    .transfer(account_id, amount.0, None)
                     .gas(NearGas::from_tgas(300))
-                    .with_signer(
-                        std::env::var("REFERRAL_ACCOUNT_ID")
-                            .expect("REFERRAL_ACCOUNT_ID not set")
-                            .parse()
-                            .expect("Invalid REFERRAL_ACCOUNT_ID"),
-                        Signer::from_secret_key(
-                            std::env::var("REFERRAL_PRIVATE_KEY")
-                                .expect("REFERRAL_PRIVATE_KEY not set")
-                                .parse()
-                                .expect("Invalid REFERRAL_PRIVATE_KEY"),
-                        )
-                        .unwrap(),
-                    )
-                    .wait_until(TxExecutionStatus::ExecutedOptimistic)
-                    .send_to(&NETWORK_CONFIG)
                     .await?
             };
-            log::info!("Paying {token_id}: {:?}", tx.into_result());
+            log::info!("Paying {token_id}: {:?}", tx.checked());
         }
         Ok(())
     }

@@ -87,7 +87,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -683,13 +682,11 @@ dependencies = [
 
 [[package]]
 name = "bip39"
-version = "2.2.2"
+version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90dbd31c98227229239363921e60fcf5e558e43ec69094d46fc4996f08d1d5bc"
+checksum = "4559bb9225f8401dcea601cf8dc9ed81ea0dadd9cf7755fdefdd93ef7961e19e"
 dependencies = [
  "bitcoin_hashes",
- "rand 0.8.8",
- "rand_core 0.6.4",
  "serde",
  "unicode-normalization",
 ]
@@ -1489,16 +1486,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "crypto-mac"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "58bcd97a54c7ca5ce2f6eb16f6bede5b0ab5f0055fedc17d2f0b4466e21671ca"
-dependencies = [
- "generic-array",
- "subtle",
-]
-
-[[package]]
 name = "ctr"
 version = "0.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1540,10 +1527,27 @@ dependencies = [
  "cpufeatures 0.2.17",
  "curve25519-dalek-derive",
  "digest 0.10.7",
- "fiat-crypto",
+ "fiat-crypto 0.2.9",
  "rand_core 0.6.4",
  "rustc_version",
  "serde",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "curve25519-dalek"
+version = "5.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c9d0676e79dd3ef3a892be92b0f85c903a7a26b8ddd51f6af3eee884bfcdb57"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.2",
+ "curve25519-dalek-derive",
+ "digest 0.11.3",
+ "fiat-crypto 0.3.0",
+ "rand_core 0.10.1",
+ "rustc_version",
  "subtle",
  "zeroize",
 ]
@@ -1933,6 +1937,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ed25519"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29fcf32e6c73d1079f83ab4d782de2d81620346a5f38c6237a86a22f8368980a"
+dependencies = [
+ "signature 3.0.0",
+]
+
+[[package]]
 name = "ed25519-dalek"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1957,6 +1970,21 @@ dependencies = [
  "rand_core 0.6.4",
  "serde",
  "sha2 0.10.9",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "ed25519-dalek"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
+dependencies = [
+ "curve25519-dalek 5.1.1",
+ "ed25519 3.0.0",
+ "rand_core 0.10.1",
+ "sha2 0.11.3",
+ "signature 3.0.0",
  "subtle",
  "zeroize",
 ]
@@ -2246,6 +2274,12 @@ name = "fiat-crypto"
 version = "0.2.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28dea519a9695b9977216879a3ebfddf92f1c08c05d984f8996aecd6ecdc811d"
+
+[[package]]
+name = "fiat-crypto"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "filetime"
@@ -2829,17 +2863,7 @@ version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "126888268dcc288495a26bf004b38c5fdbb31682f992c84ceb046a1f0fe38840"
 dependencies = [
- "crypto-mac 0.8.0",
- "digest 0.9.0",
-]
-
-[[package]]
-name = "hmac"
-version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "deae6d9dbb35ec2c502d62b8f7b1c000a0822c3b0794ba36b3149c0a1c840dff"
-dependencies = [
- "crypto-mac 0.9.1",
+ "crypto-mac",
  "digest 0.9.0",
 ]
 
@@ -3701,6 +3725,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "k256"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "93f50113171a713f4a4231ef82eb26703607139b35dcb56241f0ceab2ae1f7d8"
+dependencies = [
+ "cpubits",
+ "ecdsa",
+ "elliptic-curve",
+ "primeorder",
+ "sha2 0.11.3",
+ "wnaf",
+]
+
+[[package]]
 name = "keccak"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4055,6 +4093,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "ml-dsa-lean"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6392301b8d61365b4479a144b31dc5f50372558f5e732ddf4c038f617ec26dbd"
+
+[[package]]
 name = "moka"
 version = "0.12.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4245,28 +4289,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27b02d87554356db9e9a873add8782d4ea6e3e58ea071a9adb9a2e8ddb884a8b"
 
 [[package]]
-name = "near-abi"
-version = "0.4.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70883145898d496f9946cdf0a5a3ed0c62a131ec9377e456b317ef09f4d56b2f"
-dependencies = [
- "borsh 1.8.1",
- "schemars 0.8.22",
- "semver",
- "serde",
-]
-
-[[package]]
-name = "near-account-id"
-version = "2.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "702dbca982e748975658812c7be2ca53211f454137486f98f6cf768934e2cb29"
-dependencies = [
- "borsh 1.8.1",
- "serde",
-]
-
-[[package]]
 name = "near-account-id"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4274,56 +4296,6 @@ checksum = "7d2c8642aeca89873dbcf2a2f74ff90cd87f6691f11b66aeed2af7c136192d10"
 dependencies = [
  "borsh 1.8.1",
  "serde",
-]
-
-[[package]]
-name = "near-api"
-version = "0.8.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d4aea8eacbee205afc2f292e4a9f362369b0e2d8d66d050504e241aba9345b8f"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "bip39",
- "borsh 1.8.1",
- "futures",
- "near-api-types",
- "near-openapi-client",
- "near-slip10",
- "openssl",
- "reqwest 0.12.28",
- "serde",
- "serde_dbgfmt",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "url",
- "zstd 0.14.5",
-]
-
-[[package]]
-name = "near-api-types"
-version = "0.8.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb5403931670404d0616b8de3eb76f40da94b4df925f58ea448984afe468d970"
-dependencies = [
- "base64 0.22.1",
- "borsh 1.8.1",
- "bs58 0.5.1",
- "ed25519-dalek 2.2.0",
- "near-abi",
- "near-account-id 2.6.0",
- "near-gas",
- "near-openapi-types",
- "near-token",
- "primitive-types",
- "secp256k1",
- "serde",
- "serde_json",
- "serde_with",
- "sha2 0.10.9",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4377,7 +4349,7 @@ dependencies = [
  "derive_more",
  "ed25519-dalek 2.2.0",
  "hex",
- "near-account-id 3.0.0",
+ "near-account-id",
  "near-config-utils",
  "near-schema-checker-lib",
  "near-stdx",
@@ -4438,7 +4410,7 @@ dependencies = [
  "cfg_eval",
  "digest-io",
  "hex",
- "near-account-id 3.0.0",
+ "near-account-id",
  "near-crypto-hash",
  "near-digest",
  "near-primitives-core",
@@ -4480,6 +4452,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "near-kit"
+version = "0.35.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d7130b26978aaf97392ec8724b2a19499c3fee17970fe8840597db43ed40f53"
+dependencies = [
+ "base64 0.23.1",
+ "gloo-timers",
+ "hyper 1.13.1",
+ "near-kit-primitives",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "near-kit-primitives"
+version = "0.35.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c537c8172646324024335c72003917e5bbb87f72d54cd279f97107c96484970f"
+dependencies = [
+ "base64 0.23.1",
+ "bip39",
+ "borsh 1.8.1",
+ "bs58 0.5.1",
+ "ed25519-dalek 3.0.0",
+ "getrandom 0.4.4",
+ "hex",
+ "hmac 0.13.0",
+ "k256",
+ "ml-dsa-lean",
+ "near-account-id",
+ "near-gas",
+ "near-global-contracts",
+ "near-sdk-core",
+ "near-token",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "sha2 0.11.3",
+ "sha3 0.12.0",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "near-min-api"
 version = "0.1.0"
 source = "git+https://github.com/INTEARnear/wallet#f1531e299e635a6654eedf5139f47b72cecb00f8"
@@ -4492,7 +4510,7 @@ dependencies = [
  "easy-ext 1.0.3",
  "futures-timer",
  "futures-util",
- "near-account-id 3.0.0",
+ "near-account-id",
  "near-crypto",
  "near-gas",
  "near-token",
@@ -4505,40 +4523,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "near-openapi-client"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e8fe91841f4461a91be35e4faa72dafb51aeef098307566a90bf9018e5b880d"
-dependencies = [
- "bytes",
- "chrono",
- "futures-core",
- "near-openapi-types",
- "progenitor-client",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "serde_urlencoded",
-]
-
-[[package]]
-name = "near-openapi-types"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33e29423e4795f7733d7c431ec7c4edcd6e199cc8a5ea4843834660f13bbfa8a"
-dependencies = [
- "bs58 0.5.1",
- "chrono",
- "near-account-id 2.6.0",
- "near-gas",
- "near-token",
- "serde",
- "serde_json",
- "strum_macros 0.27.2",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "near-parameters"
 version = "0.39.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4546,7 +4530,7 @@ checksum = "287d0e3b48112d84c311710d007c89396758f5c39b244f704f0bc77dc4bf9b62"
 dependencies = [
  "borsh 1.8.1",
  "enum-map",
- "near-account-id 3.0.0",
+ "near-account-id",
  "near-primitives-core",
  "near-schema-checker-lib",
  "num-rational 0.3.2",
@@ -4611,7 +4595,7 @@ dependencies = [
  "bs58 0.4.0",
  "derive_more",
  "enum-map",
- "near-account-id 3.0.0",
+ "near-account-id",
  "near-gas",
  "near-schema-checker-lib",
  "near-token",
@@ -4655,7 +4639,7 @@ dependencies = [
  "bs58 0.5.1",
  "ed25519-dalek 2.2.0",
  "hex-literal",
- "near-account-id 3.0.0",
+ "near-account-id",
  "near-crypto",
  "near-gas",
  "near-global-contracts",
@@ -4683,7 +4667,7 @@ dependencies = [
  "borsh 1.8.1",
  "bs58 0.5.1",
  "hex",
- "near-account-id 3.0.0",
+ "near-account-id",
  "near-crypto",
  "near-crypto-hash",
  "near-gas",
@@ -4723,17 +4707,6 @@ dependencies = [
  "serde_json",
  "strum_macros 0.26.4",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "near-slip10"
-version = "0.4.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "462a1564a47c9d1c629caffe31655260f65b6da25df7c8ef49991770105270c8"
-dependencies = [
- "ed25519-dalek 2.2.0",
- "hmac 0.9.0",
- "sha2 0.9.9",
 ]
 
 [[package]]
@@ -5669,21 +5642,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "progenitor-client"
-version = "0.11.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "71a0beb939758f229cbae70a4889c7c76a4ac0e90f0b1e7ae9b4636a927d1018"
-dependencies = [
- "bytes",
- "futures-core",
- "percent-encoding",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "serde_urlencoded",
-]
-
-[[package]]
 name = "psm"
 version = "0.1.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6256,14 +6214,12 @@ dependencies = [
  "tokio",
  "tokio-native-tls",
  "tokio-rustls 0.26.6",
- "tokio-util",
  "tower",
  "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
- "wasm-streams 0.4.2",
  "web-sys",
  "webpki-roots 1.0.12",
 ]
@@ -6311,7 +6267,7 @@ dependencies = [
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
- "wasm-streams 0.5.0",
+ "wasm-streams",
  "web-sys",
 ]
 
@@ -6806,16 +6762,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "serde_dbgfmt"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4a8a448a7c23464ff14a8e9a31594ca91ea04fc36314302f3c7acb27717897c"
-dependencies = [
- "serde",
- "unicode-ident",
-]
-
-[[package]]
 name = "serde_derive"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7035,6 +6981,17 @@ checksum = "be176f1a57ce4e3d31c1a166222d9768de5954f811601fb7ca06fc8203905ce1"
 dependencies = [
  "digest 0.11.3",
  "keccak 0.2.4",
+]
+
+[[package]]
+name = "sha3"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc9bad02c26382724b2d2692c6f179285e4b54eeecd7968f52a50059c3c11759"
+dependencies = [
+ "digest 0.11.3",
+ "keccak 0.2.4",
+ "sponge-cursor",
 ]
 
 [[package]]
@@ -9590,6 +9547,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "sponge-cursor"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
+
+[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9663,18 +9626,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "rustversion",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "strum_macros"
-version = "0.27.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7695ce3845ea4b33927c055a39dc438a45b059f7c1b3d91d38d10355fb8cbca7"
-dependencies = [
- "heck 0.5.0",
- "proc-macro2",
- "quote",
  "syn 2.0.119",
 ]
 
@@ -9915,11 +9866,9 @@ dependencies = [
  "log",
  "log-indexer",
  "mongodb",
- "near-api",
- "near-crypto",
  "near-gas",
+ "near-kit",
  "near-min-api",
- "near-openapi-types",
  "near-primitives",
  "near-token",
  "new-token-indexer",
@@ -10007,7 +9956,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -10140,14 +10089,11 @@ dependencies = [
  "anyhow",
  "async-trait",
  "bigdecimal",
- "bip39",
  "log",
- "near-api",
  "near-gas",
- "near-primitives",
+ "near-kit",
  "near-token",
  "serde",
- "serde_json",
  "tearbot-common",
  "tokio",
 ]
@@ -10442,7 +10388,6 @@ dependencies = [
  "base64 0.22.1",
  "bigdecimal",
  "bincode",
- "bip39",
  "cached 0.53.1",
  "chrono",
  "futures-util",
@@ -10452,11 +10397,9 @@ dependencies = [
  "log",
  "mpl-token-metadata",
  "nanoid",
- "near-api",
  "near-crypto",
  "near-gas",
- "near-openapi-client",
- "near-openapi-types",
+ "near-kit",
  "near-primitives",
  "near-token",
  "qrcode",
@@ -10885,19 +10828,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "wasm-streams"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15053d8d85c7eccdbefef60f06769760a563c7f0a9d6902a13d35c7800b0ad65"
-dependencies = [
- "futures-util",
- "js-sys",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]

@@ -4,23 +4,12 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use bigdecimal::BigDecimal;
 use bigdecimal::ToPrimitive;
-use near_api::RPCEndpoint;
-use near_api::SecretKey;
-use near_api::Tokens;
-use near_api::Transaction;
-use near_api::signer::DEFAULT_HD_PATH;
-use near_api::signer::Signer;
-use near_api::signer::SignerTrait;
-use near_api::signer::get_secret_key_from_seed;
-use near_api::signer::secret_key::SecretKeySigner;
-use near_api::types::AccessKeyPermission;
-use near_api::types::Action;
-use near_api::types::TxExecutionStatus;
-use near_api::types::storage::StorageBalanceInternal;
-use near_api::types::transaction::result::ExecutionSuccess;
-use near_api::{Account, Contract, NetworkConfig};
-
 use near_gas::NearGas;
+use near_kit::protocol::Action;
+use near_kit::rpc::Finality;
+use near_kit::signer::{KeyType, SecretKey};
+use near_kit::standards::FungibleToken;
+use near_kit::transaction::DelegateOptions;
 use near_token::NearToken;
 use serde::{Deserialize, Serialize};
 use tearbot_common::bot_commands::ConnectedAccounts;
@@ -37,7 +26,6 @@ use tearbot_common::teloxide::utils::markdown;
 use tearbot_common::tgbot::{
     BotData, BotType, MustAnswerCallbackQuery, NotificationDestination, TgCallbackContext,
 };
-use tearbot_common::utils::UserInChat;
 use tearbot_common::utils::apis::search_token;
 use tearbot_common::utils::chat::{
     DM_CHAT, check_admin_permission_in_chat, get_chat_title_cached_5m,
@@ -49,14 +37,13 @@ use tearbot_common::utils::tokens::format_near_amount;
 use tearbot_common::utils::tokens::format_tokens;
 use tearbot_common::utils::tokens::get_ft_metadata;
 use tearbot_common::utils::tokens::parse_amount;
+use tearbot_common::utils::{NEAR_CLIENT, UserInChat, signing_client};
 use tearbot_common::xeon::{TokenScore, XeonBotModule, XeonState};
 
 pub struct TipBotModule {
     bot_configs: Arc<HashMap<UserId, TipBotConfig>>,
     parent_account_id: AccountId,
     secret_key: SecretKey,
-    signer: Arc<Signer>,
-    network: Arc<NetworkConfig>,
 }
 
 impl TipBotModule {
@@ -76,32 +63,10 @@ impl TipBotModule {
             .expect("TIPBOT_PRIVATE_KEY not set")
             .parse()
             .expect("Invalid TIPBOT_PRIVATE_KEY");
-        let signer =
-            Signer::new(SecretKeySigner::new(secret_key.clone())).expect("Failed to create signer");
-        let mut rpc_endpoints = vec![
-            RPCEndpoint::new("https://rpc.intea.rs".parse().unwrap()),
-            RPCEndpoint::new("https://rpc.shitzuapes.xyz".parse().unwrap()),
-            RPCEndpoint::new("https://rpc.near.org".parse().unwrap()),
-        ];
-        if let Ok(additional_rpc_endpoints) = std::env::var("RPC_URL") {
-            rpc_endpoints = [
-                additional_rpc_endpoints
-                    .split(',')
-                    .map(|s| RPCEndpoint::new(s.parse().unwrap()))
-                    .collect(),
-                rpc_endpoints,
-            ]
-            .concat();
-        }
         Ok(Self {
             bot_configs: Arc::new(bot_configs),
             parent_account_id,
             secret_key,
-            signer,
-            network: Arc::new(NetworkConfig {
-                rpc_endpoints,
-                ..NetworkConfig::mainnet()
-            }),
         })
     }
 
@@ -122,12 +87,12 @@ impl TipBotModule {
     }
 
     async fn check_treasury_near_balance(&self, treasury_wallet: &AccountId) -> Result<(), String> {
-        let treasury_balance = match Account(treasury_wallet.to_string().parse().unwrap())
-            .view()
-            .fetch_from(&self.network)
+        let treasury_balance = match NEAR_CLIENT
+            .rpc()
+            .view_account(treasury_wallet, Finality::Optimistic)
             .await
         {
-            Ok(account_view) => account_view.data.amount,
+            Ok(account_view) => account_view.amount,
             Err(e) => {
                 log::error!("Failed to fetch treasury wallet balance: {:?}", e);
                 return Err("Failed to check treasury wallet balance".to_string());
@@ -151,12 +116,12 @@ impl TipBotModule {
         required_amount: u128,
     ) -> Result<(), String> {
         if token_contract == "near" {
-            let treasury_balance = match Account(treasury_wallet.to_string().parse().unwrap())
-                .view()
-                .fetch_from(&self.network)
+            let treasury_balance = match NEAR_CLIENT
+                .rpc()
+                .view_account(treasury_wallet, Finality::Optimistic)
                 .await
             {
-                Ok(account_view) => account_view.data.amount,
+                Ok(account_view) => account_view.amount,
                 Err(e) => {
                     log::error!("Failed to fetch tip wallet balance: {:?}", e);
                     return Err("Failed to check tip wallet balance".to_string());
@@ -178,24 +143,18 @@ impl TipBotModule {
             return Ok(());
         }
 
-        let treasury_token_balance: u128 =
-            match Contract(token_contract.to_string().parse().unwrap())
-                .call_function(
-                    "ft_balance_of",
-                    serde_json::json!({
-                        "account_id": treasury_wallet,
-                    }),
-                )
-                .read_only::<StringifiedBalance>()
-                .fetch_from(&self.network)
-                .await
-            {
-                Ok(result) => result.data.0,
-                Err(e) => {
-                    log::error!("Failed to fetch treasury token balance: {:?}", e);
-                    return Err("Failed to check treasury token balance".to_string());
-                }
-            };
+        let treasury_token_balance = match NEAR_CLIENT
+            .contract::<FungibleToken>(token_contract)
+            .balance_of(treasury_wallet)
+            .at(Finality::Optimistic)
+            .await
+        {
+            Ok(balance) => balance,
+            Err(e) => {
+                log::error!("Failed to fetch treasury token balance: {:?}", e);
+                return Err("Failed to check treasury token balance".to_string());
+            }
+        };
 
         if treasury_token_balance < required_amount {
             return Err("Insufficient token balance in treasury".to_string());
@@ -214,34 +173,16 @@ impl TipBotModule {
             return Ok(true);
         }
 
-        if Contract(token_contract.to_string().parse().unwrap())
-            .call_function(
-                "storage_balance_of",
-                serde_json::json!({
-                    "account_id": recipient_account,
-                }),
-            )
-            .read_only::<Option<StorageBalanceInternal>>()
-            .fetch_from(&self.network)
+        let token = signing_client(treasury_wallet, &self.secret_key)
+            .contract::<FungibleToken>(token_contract);
+        if token
+            .storage_balance_of(recipient_account)
+            .at(Finality::Optimistic)
             .await
-            .is_ok_and(|r| r.data.is_none_or(|r| r.total.is_zero()))
+            .is_ok_and(|r| r.is_none_or(|r| r.total.is_zero()))
         {
-            let tx_result = Contract(token_contract.to_string().parse().unwrap())
-                .call_function(
-                    "storage_deposit",
-                    serde_json::json!({
-                        "account_id": recipient_account,
-                        "registration_only": true,
-                    }),
-                )
-                .transaction()
-                .deposit("0.00125 NEAR".parse().unwrap())
-                .with_signer(
-                    treasury_wallet.to_string().parse().unwrap(),
-                    Arc::clone(&self.signer),
-                )
-                .wait_until(TxExecutionStatus::ExecutedOptimistic)
-                .send_to(&self.network)
+            let tx_result = token
+                .storage_deposit(recipient_account, "0.00125 NEAR".parse().unwrap(), true)
                 .await?;
 
             if tx_result.is_failure() {
@@ -257,37 +198,23 @@ impl TipBotModule {
         recipient_account: &AccountId,
         amount: u128,
         treasury_wallet: &AccountId,
-    ) -> Result<ExecutionSuccess, anyhow::Error> {
+    ) -> Result<(), anyhow::Error> {
+        let treasury = signing_client(treasury_wallet, &self.secret_key);
         let tx_result = if token_contract == "near" {
-            Tokens::account(treasury_wallet.to_string().parse().unwrap())
-                .send_to(recipient_account.to_string().parse().unwrap())
-                .near(NearToken::from_yoctonear(amount))
-                .with_signer(Arc::clone(&self.signer))
-                .wait_until(TxExecutionStatus::ExecutedOptimistic)
-                .send_to(&self.network)
+            treasury
+                .transaction(recipient_account)
+                .add_action(Action::transfer(NearToken::from_yoctonear(amount)))
                 .await?
         } else {
-            Contract(token_contract.to_string().parse().unwrap())
-                .call_function(
-                    "ft_transfer",
-                    serde_json::json!({
-                        "receiver_id": recipient_account,
-                        "amount": amount.to_string(),
-                    }),
-                )
-                .transaction()
-                .deposit(NearToken::from_yoctonear(1))
+            treasury
+                .contract::<FungibleToken>(token_contract)
+                .transfer(recipient_account, amount, None)
                 .gas(NearGas::from_tgas(9))
-                .with_signer(
-                    treasury_wallet.to_string().parse().unwrap(),
-                    Arc::clone(&self.signer),
-                )
-                .wait_until(TxExecutionStatus::ExecutedOptimistic)
-                .send_to(&self.network)
                 .await?
         };
 
-        tx_result.into_result().map_err(anyhow::Error::msg)
+        tx_result.result()?;
+        Ok(())
     }
 }
 
@@ -1196,15 +1123,10 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 context.edit_or_send(message, reply_markup).await?;
 
-                match Account::create_account(wallet.to_string().parse().unwrap())
-                    .fund_myself(
-                        self.parent_account_id.to_string().parse().unwrap(),
-                        Default::default(),
-                    )
-                    .with_public_key(self.secret_key.public_key())
-                    .with_signer(Arc::clone(&self.signer))
-                    .wait_until(TxExecutionStatus::ExecutedOptimistic)
-                    .send_to(&self.network)
+                match signing_client(&self.parent_account_id, &self.secret_key)
+                    .transaction(&wallet)
+                    .add_action(Action::create_account())
+                    .add_action(Action::add_full_access_key(self.secret_key.public_key()))
                     .await
                 {
                     Ok(tx) => {
@@ -1295,14 +1217,14 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
 
                     for (ticker, token_contract) in &chat_config.tokens {
                         let balance = if token_contract == "near" {
-                            match Account(treasury_wallet.to_string().parse().unwrap())
-                                .view()
-                                .fetch_from(&self.network)
+                            match NEAR_CLIENT
+                                .rpc()
+                                .view_account(treasury_wallet, Finality::Optimistic)
                                 .await
                             {
                                 Ok(account_view) => Some(
                                     format_near_amount(
-                                        account_view.data.amount.as_yoctonear(),
+                                        account_view.amount.as_yoctonear(),
                                         context.bot().xeon(),
                                     )
                                     .await,
@@ -1310,20 +1232,15 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                                 Err(_) => None,
                             }
                         } else {
-                            match Contract(token_contract.to_string().parse().unwrap())
-                                .call_function(
-                                    "ft_balance_of",
-                                    serde_json::json!({
-                                        "account_id": treasury_wallet,
-                                    }),
-                                )
-                                .read_only::<StringifiedBalance>()
-                                .fetch_from(&self.network)
+                            match NEAR_CLIENT
+                                .contract::<FungibleToken>(token_contract)
+                                .balance_of(treasury_wallet)
+                                .at(Finality::Optimistic)
                                 .await
                             {
-                                Ok(result) => Some(
+                                Ok(balance) => Some(
                                     format_tokens(
-                                        result.data.0,
+                                        balance,
                                         token_contract,
                                         Some(context.bot().xeon()),
                                     )
@@ -1535,37 +1452,23 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                     let reply_markup = InlineKeyboardMarkup::new(buttons);
                     context.edit_or_send(message, reply_markup).await?;
 
-                    let mnemonic = bip39::Mnemonic::generate(12).unwrap();
-                    let phrase = mnemonic.words().collect::<Vec<&str>>().join(" ");
+                    let (phrase, exported_secret_key) =
+                        SecretKey::generate_with_seed_phrase(KeyType::MlDsa65, Some(18)).unwrap();
 
-                    let signer = SecretKeySigner::new(
-                        get_secret_key_from_seed(DEFAULT_HD_PATH.parse().unwrap(), &phrase, None)
-                            .unwrap(),
-                    );
-                    if let Ok(signed) = Account(wallet.to_string().parse().unwrap())
-                        .add_key(
-                            AccessKeyPermission::FullAccess,
-                            signer.get_public_key().unwrap(),
+                    if let Ok(signed) = signing_client(&wallet, &self.secret_key)
+                        .sign_delegate(
+                            &wallet,
+                            vec![Action::add_full_access_key(
+                                exported_secret_key.public_key(),
+                            )],
+                            DelegateOptions::default(),
                         )
-                        .with_signer(Arc::clone(&self.signer))
-                        .meta()
-                        .presign_with(&self.network)
                         .await
                     {
-                        if let Ok(tx) = Transaction::construct(
-                            self.parent_account_id.to_string().parse().unwrap(),
-                            wallet.to_string().parse().unwrap(),
-                        )
-                        .add_action(Action::Delegate(Box::new(
-                            signed
-                                .transaction
-                                .signed()
-                                .expect("Expect to have it signed"),
-                        )))
-                        .with_signer(Arc::clone(&self.signer))
-                        .wait_until(TxExecutionStatus::ExecutedOptimistic)
-                        .send_to(&self.network)
-                        .await
+                        if let Ok(tx) = signing_client(&self.parent_account_id, &self.secret_key)
+                            .transaction(&wallet)
+                            .add_action(Action::delegate(signed))
+                            .await
                         {
                             if tx.is_success() {
                                 let message = format!(
@@ -1575,9 +1478,7 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                                     InlineKeyboardButton::url(
                                         "👝 Export directly",
                                         format!(
-                                            "https://wallet.intear.tech/auto-import-secret-key#{}/{}",
-                                            wallet,
-                                            signer.get_secret_key(&wallet.to_string().parse().unwrap(), signer.get_public_key().unwrap()).await.unwrap()
+                                            "https://wallet.intear.tech/auto-import-secret-key#{wallet}/{exported_secret_key}"
                                         )
                                         .parse()
                                         .unwrap(),

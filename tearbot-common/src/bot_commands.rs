@@ -13,11 +13,7 @@ use bigdecimal::BigDecimal;
 use chrono::{DateTime, Utc};
 use inindexer::near_utils::{dec_format, dec_format_map};
 use mongodb::bson::Bson;
-use near_api::{
-    NetworkConfig,
-    signer::{Signer, secret_key::SecretKeySigner},
-};
-use near_crypto::PublicKey;
+use near_kit::signer::{InMemorySigner, PublicKey};
 use near_primitives::{
     hash::CryptoHash,
     types::{AccountId, Balance},
@@ -2346,18 +2342,12 @@ impl From<SolanaKeypair> for SerializableKeypair {
 
 pub struct SelectedAccount {
     pub account_id: AccountId,
-    pub signer: SecretKeySigner,
+    pub signer: InMemorySigner,
     pub public_key: PublicKey,
 }
 
 impl Resource for SelectedAccount {
     type Key = UserId;
-}
-
-pub struct NetworkConfigResource(pub Arc<NetworkConfig>);
-
-impl Resource for NetworkConfigResource {
-    type Key = ();
 }
 
 /// That the user has a 2026 Wrapped they haven't opened, by bot and user

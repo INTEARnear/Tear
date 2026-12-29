@@ -48,12 +48,10 @@ tokio-tungstenite = { version = "0.23.1", features = [
 ] }
 serde_with = { workspace = true }
 bigdecimal = { workspace = true }
-near-api = { workspace = true }
-near-openapi-types = { workspace = true }
+near-kit = { workspace = true }
 near-token = { workspace = true }
 near-gas = { workspace = true }
 solana-sdk = { version = "2", optional = true }
-near-crypto = { workspace = true }
 
 [features]
 contract-logs-module = ["semver"]

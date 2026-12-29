@@ -11,10 +11,7 @@ serde = { workspace = true, features = ["derive"] }
 log = { workspace = true }
 tokio = { workspace = true }
 anyhow = { workspace = true }
-near-api = { workspace = true }
-near-primitives = { workspace = true }
+near-kit = { workspace = true, features = ["mnemonic"] }
 near-gas = { workspace = true }
 near-token = { workspace = true }
 bigdecimal = { workspace = true }
-serde_json = { workspace = true }
-bip39 = "2.1.0"
