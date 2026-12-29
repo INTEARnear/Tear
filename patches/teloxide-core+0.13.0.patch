@@ -302,7 +302,7 @@ index 80da391..e7fbd6c 100644
          send_voice,
          send_video_note,
 diff --git a/src/adaptors/throttle/worker.rs b/src/adaptors/throttle/worker.rs
-index 6879628..255bab4 100644
+index 6879628..ede2461 100644
 --- a/src/adaptors/throttle/worker.rs
 +++ b/src/adaptors/throttle/worker.rs
 @@ -45,7 +45,6 @@ struct RequestsSentToChats {
@@ -313,7 +313,18 @@ index 6879628..255bab4 100644
      pub(super) after: Duration,
      pub(super) chat: ChatIdHash,
  }
-@@ -306,7 +305,7 @@ async fn freeze(
+@@ -149,7 +148,9 @@ pub(super) async fn worker<B>(
+         }
+         //debug_assert_eq!(queue.capacity(), limits.messages_per_sec_overall as usize);
+ 
+-        if queue.len() == queue.capacity() && last_queue_full.elapsed() > QUEUE_FULL_DELAY {
++        if queue.len() >= limits.messages_per_sec_overall as usize
++            && last_queue_full.elapsed() > QUEUE_FULL_DELAY
++        {
+             last_queue_full = Instant::now();
+             tokio::spawn(on_queue_full(queue.len()));
+         }
+@@ -306,7 +307,7 @@ async fn freeze(
      mut imm: Option<FreezeUntil>,
  ) {
      while let Some(freeze_until) = imm.take().or_else(|| rx.try_recv().ok()) {
@@ -322,7 +333,7 @@ index 6879628..255bab4 100644
  
          // Clippy thinks that this `.as_deref_mut()` doesn't change the type (&mut
          // HashMap -> &mut HashMap), but it's actually a reborrow (the lifetimes
-@@ -344,13 +343,9 @@ async fn freeze(
+@@ -344,13 +345,9 @@ async fn freeze(
          // by the said slow mode and not by the global limits.
          if !slow_mode_enabled_and_likely_the_cause {
              log::warn!(
@@ -338,6 +349,18 @@ index 6879628..255bab4 100644
          }
      }
  }
+@@ -365,8 +362,9 @@ async fn read_from_rx<T>(rx: &mut mpsc::Receiver<T>, queue: &mut Vec<T>, rx_is_c
+         }
+     }
+ 
+-    // Don't grow queue bigger than the capacity to limit DOS possibility
+-    while queue.len() < queue.capacity() {
++    // The queue isn't limited, as all chats share it: requests to a chat that has reached its
++    // limits would fill it, and block requests to other chats
++    loop {
+         match rx.try_recv() {
+             Ok(req) => queue.push(req),
+             Err(TryRecvError::Disconnected) => {
 diff --git a/src/adaptors/trace.rs b/src/adaptors/trace.rs
 index ae02122..ecb9704 100644
 --- a/src/adaptors/trace.rs

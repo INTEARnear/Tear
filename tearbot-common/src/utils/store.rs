@@ -255,19 +255,21 @@ where
     }
 
     pub async fn remove(&self, key: &K) -> Result<Option<V>, anyhow::Error> {
-        let removed = self.cache.remove(key);
-        if self.cached_all.load(Ordering::Relaxed) && removed.is_none() {
-            return Ok(None);
-        }
-        if let (Some((_, value)), _) | (_, Some(value)) = (removed, self.get(key).await) {
-            // After .get, the value might be added to the cache
-            self.cache.remove(key);
-            let key_bson = bson::to_bson(key)?;
-            self.db.delete_one(bson::doc! { "key": key_bson }).await?;
-            Ok(Some(value))
-        } else {
-            Ok(None)
-        }
+        let lock = Arc::clone(
+            &self
+                .locks
+                .entry(key.clone())
+                .or_insert_with(|| Arc::new(Mutex::new(()))),
+        );
+        let guard = lock.lock().await;
+        let key_bson = bson::to_bson(key)?;
+        let removed = self
+            .db
+            .find_one_and_delete(bson::doc! { "key": key_bson })
+            .await?;
+        self.cache.remove(key);
+        drop(guard);
+        Ok(removed.map(|entry| entry.value))
     }
 
     pub async fn values<'a>(

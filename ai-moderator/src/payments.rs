@@ -389,28 +389,35 @@ pub async fn handle_usdc_payment(
                 .insert_or_update(target_chat_id, chat_credits.clone())
                 .await?;
 
-            if let Some(mut chat_config) = bot_config.chat_configs.get(&target_chat_id).await
-                && chat_config.suspended_for_billing
-                && let Some(bot) = xeon.bot(bot_id)
-            {
-                let member_count = bot
-                    .bot()
-                    .get_chat_member_count(target_chat_id)
-                    .await
-                    .unwrap_or(0);
-                let required = get_required_credits(member_count);
-                if chat_credits.balance >= required {
-                    chat_config.suspended_for_billing = false;
-                    let _ = bot_config
-                        .chat_configs
-                        .insert_or_update(target_chat_id, chat_config)
-                        .await;
-                }
-            }
-
             log::info!("USDC payment received for chat {target_chat_id}: {credits} credits");
 
-            if let Some(bot) = xeon.bot(bot_id) {
+            let bot_id = *bot_id;
+            let bot_configs = Arc::clone(bot_configs);
+            let xeon = Arc::clone(xeon);
+            tokio::spawn(async move {
+                let bot_config = &bot_configs[&bot_id];
+                let Some(bot) = xeon.bot(&bot_id) else {
+                    return;
+                };
+
+                if let Some(mut chat_config) = bot_config.chat_configs.get(&target_chat_id).await
+                    && chat_config.suspended_for_billing
+                {
+                    let member_count = bot
+                        .bot()
+                        .get_chat_member_count(target_chat_id)
+                        .await
+                        .unwrap_or(0);
+                    let required = get_required_credits(member_count);
+                    if chat_credits.balance >= required {
+                        chat_config.suspended_for_billing = false;
+                        let _ = bot_config
+                            .chat_configs
+                            .insert_or_update(target_chat_id, chat_config)
+                            .await;
+                    }
+                }
+
                 let moderator_chat = bot_config
                     .chat_configs
                     .get(&target_chat_id)
@@ -426,7 +433,7 @@ pub async fn handle_usdc_payment(
                 let _ = bot
                     .send_text_message(moderator_chat.into(), message, reply_markup)
                     .await;
-            }
+            });
             return Ok(());
         }
     }
