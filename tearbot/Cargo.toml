@@ -82,7 +82,7 @@ xeon = [
     "burrow-liquidations-module",
     "house-of-stake-module",
     "price-commands-module",
-    # "trading-bot-module", temporarily disabled
+    "trading-bot-module",
     "wallet-tracking-module",
     "explorer-module",
     "tip-bot-module",
