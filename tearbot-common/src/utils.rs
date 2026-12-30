@@ -25,6 +25,7 @@ use near_kit::{
 use near_primitives::{hash::CryptoHash, types::AccountId};
 use serde::{Deserialize, Serialize};
 use teloxide::{prelude::UserId, types::ChatId, utils::markdown};
+use tracing::Instrument;
 
 pub const SLIME_USER_ID: UserId = if cfg!(debug_assertions) {
     UserId(5000853605)
@@ -176,6 +177,14 @@ lazy_static::lazy_static! {
             .transport(NEAR_RPC_TRANSPORT.clone())
             .build()
     };
+}
+
+/// `tokio::spawn`, but what the task logs keeps the user, module and request of the current span
+pub fn spawn_in_span<F>(task: F) -> tokio::task::JoinHandle<F::Output>
+where
+    F: Future<Output: Send> + Send + 'static,
+{
+    tokio::spawn(task.in_current_span())
 }
 
 /// Transactions sent with it wait until they're executed, not until that's final

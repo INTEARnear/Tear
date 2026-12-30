@@ -170,7 +170,7 @@ async fn stream_prices(tx: Sender<IndexerEvent>) {
         let mut stream = match tokio_tungstenite::connect_async(INTEAR_API_WEBSOCKET_URL).await {
             Ok((stream, _)) => stream,
             Err(err) => {
-                log::warn!("Failed to connect to Intear API: {err}");
+                tracing::warn!("Failed to connect to Intear API: {err}");
                 tokio::time::sleep(RECONNECT_DELAY).await;
                 continue;
             }
@@ -179,22 +179,22 @@ async fn stream_prices(tx: Sender<IndexerEvent>) {
             let message = match tokio::time::timeout(SILENCE_TIMEOUT, stream.next()).await {
                 Ok(Some(Ok(message))) => message,
                 Ok(Some(Err(err))) => {
-                    log::warn!("Intear API connection failed: {err}");
+                    tracing::warn!("Intear API connection failed: {err}");
                     break;
                 }
                 Ok(None) => {
-                    log::warn!("Intear API connection closed");
+                    tracing::warn!("Intear API connection closed");
                     break;
                 }
                 Err(_) => {
-                    log::warn!("Intear API sent nothing for {SILENCE_TIMEOUT:?}");
+                    tracing::warn!("Intear API sent nothing for {SILENCE_TIMEOUT:?}");
                     break;
                 }
             };
             let text = match message {
                 Message::Text(text) => text,
                 Message::Close(frame) => {
-                    log::warn!("Intear API is closing the connection: {frame:?}");
+                    tracing::warn!("Intear API is closing the connection: {frame:?}");
                     continue;
                 }
                 // Pings are answered by tungstenite, and the server doesn't send binary messages
@@ -218,7 +218,7 @@ async fn stream_prices(tx: Sender<IndexerEvent>) {
                         "params": params,
                     });
                     if let Err(err) = stream.send(Message::Text(request.to_string())).await {
-                        log::warn!("Failed to subscribe to Intear API prices: {err}");
+                        tracing::warn!("Failed to subscribe to Intear API prices: {err}");
                         break;
                     }
                     continue;
@@ -229,7 +229,7 @@ async fn stream_prices(tx: Sender<IndexerEvent>) {
                     error.code, error.message
                 ),
                 ServerMessage::SubscriptionEnded { end } => {
-                    log::warn!(
+                    tracing::warn!(
                         "Intear API ended price subscription: {}: {}",
                         end.code,
                         end.message
@@ -237,10 +237,11 @@ async fn stream_prices(tx: Sender<IndexerEvent>) {
                     break;
                 }
                 ServerMessage::SubscriptionCreated { result } => {
+                    tracing::info!("Subscribed to Intear API prices");
                     if let Some(height) = last_height
                         && !result.resumed
                     {
-                        log::warn!(
+                        tracing::warn!(
                             "Intear API couldn't resume prices from block {height}, price changes since then are lost"
                         );
                     }

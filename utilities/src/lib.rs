@@ -553,7 +553,7 @@ Data provided by [FASTNEAR](https://fastnear.com) 💚
                         staked_near_str
                     }
                     Err(e) => {
-                        log::warn!("Failed to get staked NEAR of {account_id}: {e:?}");
+                        tracing::warn!("Failed to get staked NEAR of {account_id}: {e:?}");
                         "Failed to get information, please try again later or report in @intearchat"
                             .to_string()
                     }
@@ -661,7 +661,7 @@ async fn get_top100_holders(token_id: &AccountId) -> Vec<(AccountId, Option<u128
             .map(|holder| (holder.account_id, holder.balance.parse().ok()))
             .collect(),
         Err(e) => {
-            log::warn!("Failed to get top holders of token {token_id}: {e:?}");
+            tracing::warn!("Failed to get top holders of token {token_id}: {e:?}");
             Vec::new()
         }
     }
@@ -692,7 +692,7 @@ async fn get_all_fts_owned(account_id: &AccountId) -> Vec<(AccountId, u128)> {
             .map(|ft| (ft.contract_id, ft.balance.parse().unwrap_or_default()))
             .collect(),
         Err(e) => {
-            log::warn!("Failed to get FTs owned by {account_id}: {e:?}");
+            tracing::warn!("Failed to get FTs owned by {account_id}: {e:?}");
             Vec::new()
         }
     }
@@ -783,7 +783,7 @@ async fn get_delegated_validators(
                 .collect()
         }
         Err(e) => {
-            log::warn!("Failed to get validators delegated by {account_id}: {e:?}");
+            tracing::warn!("Failed to get validators delegated by {account_id}: {e:?}");
             Err(e)
         }
     }

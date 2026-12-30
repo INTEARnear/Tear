@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use tearbot_common::bot_commands::UnseenWrap2026;
 #[allow(unused_imports)]
 use tearbot_common::near_primitives::types::AccountId;
+use tearbot_common::utils::spawn_in_span;
 use tearbot_common::utils::{
     apis::parse_meme_cooking_link,
     cosmetics::{
@@ -138,7 +139,7 @@ impl XeonBotModule for HubModule {
         let connected_accounts_clone = Arc::clone(&self.connected_accounts);
         let open_connect_links_clone = Arc::clone(&self.open_connect_links);
         let xeon_clone = Arc::clone(&self.xeon);
-        tokio::spawn(async move {
+        spawn_in_span(async move {
             loop {
                 tokio::time::sleep(Duration::from_secs(5)).await;
                 let users_with_open_links = {
@@ -158,7 +159,7 @@ impl XeonBotModule for HubModule {
                     let bridge_connection = match get_bridge_connection(user_id).await {
                         Ok(bridge_connection) => bridge_connection,
                         Err(err) => {
-                            log::warn!("Failed to get connections of user {user_id}: {err:?}");
+                            tracing::warn!("Failed to get connections of user {user_id}: {err:?}");
                             continue;
                         }
                     };
@@ -194,7 +195,10 @@ impl XeonBotModule for HubModule {
                             )
                             .await
                         {
-                            log::warn!("Failed to update connections for user {}: {e:?}", user_id);
+                            tracing::warn!(
+                                "Failed to update connections for user {}: {e:?}",
+                                user_id
+                            );
                             continue;
                         }
 
@@ -203,12 +207,12 @@ impl XeonBotModule for HubModule {
                             && let Some(bot_id) = main_bot_id
                         {
                             let xeon = Arc::clone(&xeon_clone);
-                            tokio::spawn(async move {
+                            spawn_in_span(async move {
                                 if let Some(bot) = xeon.bot(&bot_id)
                                     && let Err(err) =
                                         ask_to_confirm_near_account(&bot, user_id, account_id).await
                                 {
-                                    log::warn!(
+                                    tracing::warn!(
                                         "Failed to ask {user_id} to confirm their NEAR account: {err:?}"
                                     );
                                 }
@@ -226,7 +230,7 @@ impl XeonBotModule for HubModule {
                                 )
                                 .await
                         {
-                            log::warn!(
+                            tracing::warn!(
                                 "Failed to tell {user_id} that their NEAR account is disconnected: {err:?}"
                             );
                         }
@@ -431,7 +435,7 @@ impl XeonBotModule for HubModule {
                             .map(|entry| *entry.key())
                             .map(|user_id| ChatId(user_id.0 as i64))
                             .collect::<Vec<_>>();
-                        tokio::spawn(async move {
+                        spawn_in_span(async move {
                             let bot = xeon.bot(&bot_id).unwrap();
                             let mut interval = tokio::time::interval(Duration::from_millis(100));
                             for (i, moderator_chat) in chats.iter().copied().enumerate() {
@@ -460,8 +464,7 @@ impl XeonBotModule for HubModule {
                                                 .await;
                                         }
                                     }
-                                    Err(err) => {
-                                        log::warn!("Failed to send announcement: {err:?}");
+                                    Err(_) => {
                                         let _ = bot
                                             .send_text_message(
                                                 chat_id.into(),
@@ -563,7 +566,7 @@ impl XeonBotModule for HubModule {
                     // so avoid handling this message as input to /buy
                     let xeon = Arc::clone(bot.xeon());
                     let bot_id = bot.id();
-                    tokio::spawn(async move {
+                    spawn_in_span(async move {
                         let bot = xeon.bot(&bot_id).unwrap();
                         for module in bot.xeon().bot_modules().await.iter() {
                             if let Err(err) = module
@@ -585,7 +588,7 @@ impl XeonBotModule for HubModule {
                                 )
                                 .await
                             {
-                                log::warn!("Failed to handle /account: {err:?}");
+                                tracing::warn!("Failed to handle /account: {err:?}");
                             }
                         }
                     });
@@ -596,7 +599,7 @@ impl XeonBotModule for HubModule {
                     // so avoid handling this message as input to /token
                     let xeon = Arc::clone(bot.xeon());
                     let bot_id = bot.id();
-                    tokio::spawn(async move {
+                    spawn_in_span(async move {
                         let bot = xeon.bot(&bot_id).unwrap();
                         for module in bot.xeon().bot_modules().await.iter() {
                             if let Err(err) = module
@@ -613,7 +616,7 @@ impl XeonBotModule for HubModule {
                                 )
                                 .await
                             {
-                                log::warn!("Failed to handle /token: {err:?}");
+                                tracing::warn!("Failed to handle /token: {err:?}");
                             }
                         }
                     });
@@ -667,7 +670,7 @@ impl XeonBotModule for HubModule {
                     // so avoid handling this message as input to /holders
                     let xeon = Arc::clone(bot.xeon());
                     let bot_id = bot.id();
-                    tokio::spawn(async move {
+                    spawn_in_span(async move {
                         let bot = xeon.bot(&bot_id).unwrap();
                         for module in bot.xeon().bot_modules().await.iter() {
                             if let Err(err) = module
@@ -684,7 +687,7 @@ impl XeonBotModule for HubModule {
                                 )
                                 .await
                             {
-                                log::warn!("Failed to handle /holders: {err:?}");
+                                tracing::warn!("Failed to handle /holders: {err:?}");
                             }
                         }
                     });
@@ -733,7 +736,7 @@ impl XeonBotModule for HubModule {
                     // so avoid handling this message as input to /account
                     let xeon = Arc::clone(bot.xeon());
                     let bot_id = bot.id();
-                    tokio::spawn(async move {
+                    spawn_in_span(async move {
                         let bot = xeon.bot(&bot_id).unwrap();
                         for module in bot.xeon().bot_modules().await.iter() {
                             if let Err(err) = module
@@ -753,7 +756,7 @@ impl XeonBotModule for HubModule {
                                 )
                                 .await
                             {
-                                log::warn!("Failed to handle /account: {err:?}");
+                                tracing::warn!("Failed to handle /account: {err:?}");
                             }
                         }
                     });
@@ -990,7 +993,6 @@ impl XeonBotModule for HubModule {
                 ];
                 for (prefix, referrer_id) in PREFIXES {
                     if let Some(data_without_referrer) = data.strip_prefix(&format!("{prefix}-")) {
-                        log::info!("REFERRER PREFIX: {prefix}");
                         data = data_without_referrer.to_string();
                         if self
                             .users_first_interaction
@@ -2225,7 +2227,7 @@ Your withdrawable balance: {}, connected account: {}
                         .await?;
                     }
                     Err(err) => {
-                        log::warn!(
+                        tracing::warn!(
                             "Failed to disconnect the NEAR account of {}: {err:?}",
                             context.user_id()
                         );

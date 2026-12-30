@@ -52,7 +52,7 @@ pub async fn handle_greeting(
                             .await?;
                         }
                         Err(err) => {
-                            log::warn!("Failed to send greeting message: {err:?}");
+                            tracing::warn!("Failed to send greeting message: {err:?}");
                         }
                     }
                 }

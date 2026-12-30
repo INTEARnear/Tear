@@ -51,7 +51,7 @@ async fn get_cosmetics() -> Option<Cosmetics> {
     match get_cached_5m::<Cosmetics>("https://api.intea.rs/cosmetics").await {
         Ok(cosmetics) => Some(cosmetics),
         Err(err) => {
-            log::warn!("Failed to get cosmetics: {err:?}");
+            tracing::warn!("Failed to get cosmetics: {err:?}");
             None
         }
     }
@@ -81,7 +81,7 @@ async fn get_user_badge(account_id: &str) -> Option<(String, Badge)> {
     {
         Ok(user) => user.cosmetic?,
         Err(err) => {
-            log::warn!("Failed to get the cosmetic of {account_id}: {err:?}");
+            tracing::warn!("Failed to get the cosmetic of {account_id}: {err:?}");
             return None;
         }
     };
@@ -176,7 +176,7 @@ pub async fn get_referrer_emoji(referrer: &str, place: CosmeticsPlace<'_>) -> St
     )
     .await
     .unwrap_or_else(|err| {
-        log::warn!("Failed to show the emoji of referrer {referrer}: {err:?}");
+        tracing::warn!("Failed to show the emoji of referrer {referrer}: {err:?}");
         String::new()
     })
 }
@@ -195,7 +195,7 @@ pub async fn get_user_emoji(account_id: &str, place: CosmeticsPlace<'_>) -> Stri
     )
     .await
     .unwrap_or_else(|err| {
-        log::warn!("Failed to show the badge of {account_id}: {err:?}");
+        tracing::warn!("Failed to show the badge of {account_id}: {err:?}");
         String::new()
     })
 }

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chrono::Utc;
+use tearbot_common::utils::spawn_in_span;
 use tearbot_common::{
     bot_commands::{PaymentReference, TgCommand},
     teloxide::{
@@ -44,7 +45,7 @@ pub async fn open_billing(
     }
 
     let in_chat_name = if target_chat_id.is_user() {
-        log::error!("Billing command received for user chat {target_chat_id}");
+        tracing::error!("Billing command received for user chat {target_chat_id}");
         return Ok(());
     } else {
         format!(
@@ -68,7 +69,7 @@ pub async fn open_billing(
         .unwrap_or_default();
 
     let Ok(member_count) = ctx.bot().bot().get_chat_member_count(target_chat_id).await else {
-        log::error!("Failed to get member count for {target_chat_id}");
+        tracing::error!("Failed to get member count for {target_chat_id}");
         let message =
             "Failed to get member count, this is a bot bug, please report to @EightEnthusiast"
                 .to_string();
@@ -232,6 +233,11 @@ pub async fn handle_stars_payment(
         .credits
         .insert_or_update(target_chat_id, chat_credits.clone())
         .await?;
+    tracing::info!(
+        chat = target_chat_id.0,
+        "Added {credits} credits paid with stars, balance: {}",
+        chat_credits.balance
+    );
 
     if let Some(mut chat_config) = bot_config.chat_configs.get(&target_chat_id).await
         && chat_config.suspended_for_billing
@@ -333,7 +339,7 @@ pub async fn give_credits_admin(
         }
     }
 
-    log::info!(
+    tracing::info!(
         "Admin granted {credits} credits to chat {target_chat_id} (new balance {})",
         chat_credits.balance
     );
@@ -368,7 +374,7 @@ pub async fn handle_usdc_payment(
 ) -> Result<(), anyhow::Error> {
     let credits = (amount_usdc / 10u128.pow(6)) as u32;
     if !amount_usdc.is_multiple_of(10u128.pow(6)) {
-        log::warn!(
+        tracing::warn!(
             "Dropping fractional part of USDC payment: {} (of {amount_usdc})",
             amount_usdc % 10u128.pow(6)
         );
@@ -389,12 +395,12 @@ pub async fn handle_usdc_payment(
                 .insert_or_update(target_chat_id, chat_credits.clone())
                 .await?;
 
-            log::info!("USDC payment received for chat {target_chat_id}: {credits} credits");
+            tracing::info!("USDC payment received for chat {target_chat_id}: {credits} credits");
 
             let bot_id = *bot_id;
             let bot_configs = Arc::clone(bot_configs);
             let xeon = Arc::clone(xeon);
-            tokio::spawn(async move {
+            spawn_in_span(async move {
                 let bot_config = &bot_configs[&bot_id];
                 let Some(bot) = xeon.bot(&bot_id) else {
                     return;
@@ -438,7 +444,9 @@ pub async fn handle_usdc_payment(
         }
     }
 
-    log::warn!("NEAR payment received for unknown chat {target_chat_id}: {amount_usdc} micro-USD");
+    tracing::warn!(
+        "NEAR payment received for unknown chat {target_chat_id}: {amount_usdc} micro-USD"
+    );
     Ok(())
 }
 
@@ -452,7 +460,7 @@ pub async fn run_billing_cycle(
                 .map(|e| (*e.key(), e.value().clone()))
                 .collect::<Vec<_>>(),
             Err(e) => {
-                log::error!("Failed to get chat configs for billing: {e:?}");
+                tracing::error!("Failed to get chat configs for billing: {e:?}");
                 continue;
             }
         };
@@ -469,7 +477,7 @@ pub async fn run_billing_cycle(
             let member_count = match bot.bot().get_chat_member_count(chat_id).await {
                 Ok(count) => count,
                 Err(e) => {
-                    log::warn!("Failed to get member count for {chat_id}: {e:?}");
+                    tracing::warn!("Failed to get member count for {chat_id}: {e:?}");
                     continue;
                 }
             };
@@ -507,12 +515,12 @@ pub async fn run_billing_cycle(
                 {
                     Ok(balance) => balance,
                     Err(e) => {
-                        log::error!("Failed to update credits for {chat_id}: {e:?}");
+                        tracing::error!("Failed to update credits for {chat_id}: {e:?}");
                         continue;
                     }
                 };
 
-                log::info!(
+                tracing::info!(
                     "Charged {required} credits from chat *{chat_name}* ({member_count} members). Balance: {balance}",
                     chat_name = markdown::escape(
                         &get_chat_title_cached_5m(bot.bot(), chat_id.into())
@@ -565,6 +573,12 @@ async fn set_suspended_for_billing(
         )
         .await
     {
-        log::error!("Failed to update billing suspension of {chat_id}: {e:?}");
+        tracing::error!("Failed to update billing suspension of {chat_id}: {e:?}");
+    } else {
+        tracing::info!(
+            chat = chat_id.0,
+            "{} moderation because of the balance",
+            if suspended { "Suspended" } else { "Resumed" }
+        );
     }
 }

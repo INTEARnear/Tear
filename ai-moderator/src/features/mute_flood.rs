@@ -91,7 +91,9 @@ impl MuteFloodData {
                 .entry(chat_user)
                 .or_insert_with(|| TokenBucket::new(3.0, 1.0));
             if !bucket.try_consume() {
-                log::info!("User {sender_id} in chat {chat_id} exceeded token bucket rate limit");
+                tracing::debug!(
+                    "User {sender_id} in chat {chat_id} exceeded token bucket rate limit"
+                );
                 return true;
             }
         }
@@ -103,7 +105,7 @@ impl MuteFloodData {
 
             let same_message_count = messages.iter().filter(|m| *m == message_text).count();
             if same_message_count >= 10 {
-                log::info!(
+                tracing::debug!(
                     "Message text appears {same_message_count} times in last 50 messages in chat {chat_id}"
                 );
                 return true;
@@ -130,7 +132,7 @@ impl MuteFloodData {
                 .filter(|m| m.text == message_text && m.timestamp > too_old)
                 .count();
             if same_message_count >= 3 {
-                log::info!(
+                tracing::debug!(
                     "User {sender_id} sent same message {same_message_count} times in last 5 messages (within 20 min) in chat {chat_id}"
                 );
                 return true;

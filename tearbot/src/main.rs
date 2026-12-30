@@ -1,5 +1,7 @@
 mod modules;
 
+use std::backtrace::Backtrace;
+use std::io::IsTerminal;
 #[allow(unused_imports)]
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,7 +12,6 @@ use ai_moderator::AiModeratorModule;
 use explorer::ExplorerModule;
 #[cfg(feature = "ft-buybot-module")]
 use ft_buybot::FtBuybotModule;
-use log::info;
 #[cfg(any(feature = "xeon", feature = "tear", feature = "int"))]
 use modules::hub::HubModule;
 #[cfg(feature = "new-liquidity-pools-module")]
@@ -33,6 +34,11 @@ use tearbot_common::tgbot::{BotData, BotType};
 use tearbot_common::xeon::Xeon;
 #[cfg(feature = "tip-bot-module")]
 use tip_bot::TipBotModule;
+use tracing::info;
+use tracing_journald::{Priority, PriorityMappings};
+use tracing_subscriber::filter::{EnvFilter, LevelFilter};
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 #[cfg(feature = "trading-bot-module")]
 use trading_bot::TradingBotModule;
 #[cfg(feature = "utilities-module")]
@@ -42,27 +48,7 @@ use wallet_tracking::WalletTrackingModule;
 
 fn main() -> Result<(), anyhow::Error> {
     dotenvy::dotenv().ok();
-    simple_logger::SimpleLogger::new()
-        .with_level(log::LevelFilter::Info)
-        .with_module_level("near_teach_me", log::LevelFilter::Off)
-        .with_module_level(
-            "tearbot_common",
-            if std::env::var("DEBUG").is_ok() {
-                log::LevelFilter::Debug
-            } else {
-                log::LevelFilter::Info
-            },
-        )
-        .with_module_level(
-            "ai_moderator",
-            if std::env::var("DEBUG").is_ok() {
-                log::LevelFilter::Debug
-            } else {
-                log::LevelFilter::Info
-            },
-        )
-        .env()
-        .init()?;
+    init_logger()?;
 
     rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
@@ -248,6 +234,42 @@ fn main() -> Result<(), anyhow::Error> {
 
             Ok(())
         })
+        .inspect_err(|err: &anyhow::Error| tracing::error!("Stopped: {err:?}"))
+}
+
+/// Logs to the journal when started by systemd, as that keeps the fields, and to stdout otherwise
+fn init_logger() -> Result<(), anyhow::Error> {
+    let common_level = if std::env::var("DEBUG").is_ok() {
+        "debug"
+    } else {
+        "info"
+    };
+    let filter = EnvFilter::builder()
+        .with_default_directive(LevelFilter::INFO.into())
+        .from_env()?
+        .add_directive("near_teach_me=off".parse()?)
+        // Logs every trade on NEAR
+        .add_directive("trade_indexer=warn".parse()?)
+        .add_directive(format!("tearbot_common={common_level}").parse()?)
+        .add_directive(format!("ai_moderator={common_level}").parse()?);
+    let subscriber = tracing_subscriber::registry().with(filter);
+    // A terminal can inherit the variable from the desktop
+    if std::env::var("JOURNAL_STREAM").is_ok() && !std::io::stdout().is_terminal() {
+        let journal = tracing_journald::layer()?
+            .with_field_prefix(None)
+            .with_priority_mappings(PriorityMappings {
+                info: Priority::Informational,
+                debug: Priority::Debug,
+                ..PriorityMappings::new()
+            });
+        subscriber.with(journal).init();
+    } else {
+        subscriber.with(tracing_subscriber::fmt::layer()).init();
+    }
+    std::panic::set_hook(Box::new(
+        |panic| tracing::error!(backtrace = %Backtrace::force_capture(), "{panic}"),
+    ));
+    Ok(())
 }
 
 async fn get_db() -> Result<Database, anyhow::Error> {

@@ -11,6 +11,10 @@ use intear_events::events::{
     price::price_token::PriceTokenEvent,
     trade::{trade_pool_change::TradePoolChangeEvent, trade_swap::TradeSwapEvent},
 };
+use near_primitives::hash::CryptoHash;
+use tracing::Instrument;
+
+use crate::xeon::XeonBotModule;
 
 mod inindexer_backend;
 mod mongodb_storage;
@@ -25,16 +29,25 @@ pub async fn start_stream(
     tokio::spawn(async move {
         let status_ping_url = std::env::var("STATUS_PING_URL").ok();
         if status_ping_url.is_none() && !cfg!(debug_assertions) {
-            log::warn!("STATUS_PING_URL not set in release mode, status pings will not be sent");
+            tracing::warn!(
+                "STATUS_PING_URL not set in release mode, status pings will not be sent"
+            );
         }
         let mut last_ping = std::time::Instant::now();
+        let mut last_delay_warning = None;
 
         while let Some(event) = rx.recv().await {
-            const EVENT_WARNING_THRESHOLD: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
-            if chrono::Utc::now() - event.get_timestamp() > EVENT_WARNING_THRESHOLD
+            const DELAY_WARNING_THRESHOLD: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
+            const DELAY_WARNING_FREQUENCY: std::time::Duration = std::time::Duration::from_secs(60);
+            let delay = chrono::Utc::now() - event.get_timestamp();
+            if delay > DELAY_WARNING_THRESHOLD
+                && last_delay_warning.is_none_or(|warning: std::time::Instant| {
+                    warning.elapsed() > DELAY_WARNING_FREQUENCY
+                })
                 && !cfg!(debug_assertions)
             {
-                log::warn!("Event is older than 60 seconds: {event:?}");
+                tracing::warn!("Events are {} seconds behind", delay.num_seconds());
+                last_delay_warning = Some(std::time::Instant::now());
             }
             const PING_FREQUENCY: std::time::Duration = std::time::Duration::from_secs(30);
             if last_ping.elapsed() > PING_FREQUENCY {
@@ -44,7 +57,7 @@ pub async fn start_stream(
                         .send()
                         .await
                     {
-                        log::error!("Failed to ping status url: {e}");
+                        tracing::error!("Failed to ping status url: {}", e.without_url());
                     }
                 }
                 last_ping = std::time::Instant::now();
@@ -52,17 +65,26 @@ pub async fn start_stream(
 
             for handler in state.indexer_event_handlers().await.iter() {
                 let now = std::time::Instant::now();
-                log::debug!(target: "indexer_events", "Handling event {event:?}");
-                if let Err(err) = handler.handle_event(&event).await {
-                    log::error!("Failed to handle event {event:?}: {err:?}");
+                tracing::debug!(target: "indexer_events", "Handling event {event:?}");
+                let span = tracing::info_span!(
+                    "event",
+                    module = handler.name(),
+                    event_tx = event.transaction_id().map(tracing::field::display),
+                );
+                if let Err(err) = handler.handle_event(&event).instrument(span).await {
+                    tracing::error!(
+                        module = handler.name(),
+                        "Failed to handle an event: {err:?}, {event:?}"
+                    );
                 }
-                log::debug!(target: "indexer_events", "Event Handled");
+                tracing::debug!(target: "indexer_events", "Event Handled");
                 let elapsed = now.elapsed();
                 const HANDLER_WARNING_THRESHOLD: std::time::Duration =
-                    std::time::Duration::from_millis(10);
+                    std::time::Duration::from_secs(1);
                 if elapsed > HANDLER_WARNING_THRESHOLD {
-                    log::warn!(
-                        "Event handler took more than {HANDLER_WARNING_THRESHOLD:?} to process event {event:?}: {elapsed:?}"
+                    tracing::warn!(
+                        module = handler.name(),
+                        "Took {elapsed:?} to handle {event:?}"
                     );
                 }
             }
@@ -105,9 +127,26 @@ impl IndexerEvent {
         };
         chrono::DateTime::from_timestamp_nanos(nanosec as i64)
     }
+
+    pub fn transaction_id(&self) -> Option<CryptoHash> {
+        match self {
+            IndexerEvent::NftMint(event) => Some(event.transaction_id),
+            IndexerEvent::NftTransfer(event) => Some(event.transaction_id),
+            IndexerEvent::NftBurn(event) => Some(event.transaction_id),
+            IndexerEvent::TradeSwap(event) => Some(event.transaction_id),
+            IndexerEvent::PriceToken(_) => None,
+            IndexerEvent::NewContractNep141(event) => Some(event.transaction_id),
+            IndexerEvent::TradePoolChange(_) => None,
+            IndexerEvent::LogText(event) => Some(event.transaction_id),
+            IndexerEvent::LogNep297(event) => Some(event.transaction_id),
+            IndexerEvent::LiquidityPool(event) => Some(event.transaction_id),
+            IndexerEvent::FtTransfer(event) => Some(event.transaction_id),
+            IndexerEvent::TxTransaction(event) => Some(event.transaction_id),
+        }
+    }
 }
 
 #[async_trait]
-pub trait IndexerEventHandler: Send + Sync + 'static {
+pub trait IndexerEventHandler: XeonBotModule {
     async fn handle_event(&self, event: &IndexerEvent) -> Result<(), anyhow::Error>;
 }

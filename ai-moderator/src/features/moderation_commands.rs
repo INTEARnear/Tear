@@ -139,7 +139,7 @@ async fn handle_ban_command(
             .revoke_messages(true)
             .await
         {
-            log::warn!("Error banning user {user_id}: {err}");
+            tracing::warn!("Error banning user {user_id}: {err}");
         } else {
             let message_ids = bot_config
                 .mute_flood_data
@@ -149,7 +149,7 @@ async fn handle_ban_command(
                 // Delete messages in batches of 100 (Telegram API limit)
                 for chunk in message_ids.chunks(100) {
                     if let Err(err) = bot.bot().delete_messages(chat_id, chunk.to_vec()).await {
-                        log::warn!("Failed to delete cached messages: {err}");
+                        tracing::warn!("Failed to delete cached messages: {err}");
                     }
                 }
             }
@@ -277,7 +277,7 @@ async fn handle_mute_command(
                 .until_date(until_date)
                 .await
             {
-                log::warn!("Error muting user {user_id}: {err}");
+                tracing::warn!("Error muting user {user_id}: {err}");
             } else {
                 successfully_muted.push(user_id);
             }
@@ -287,7 +287,7 @@ async fn handle_mute_command(
                 .restrict_chat_member(chat_id, user_id, ChatPermissions::empty())
                 .await
             {
-                log::warn!("Error muting user {user_id}: {err}");
+                tracing::warn!("Error muting user {user_id}: {err}");
             } else {
                 successfully_muted.push(user_id);
             }
@@ -373,7 +373,7 @@ async fn handle_del_command(
     };
 
     let response_text = if let Err(err) = bot.bot().delete_message(chat_id, message_id).await {
-        log::warn!("Failed to delete message {message_id}: {err:?}");
+        tracing::warn!("Failed to delete message {message_id}: {err:?}");
         "Delete failed"
     } else {
         "Deleted"

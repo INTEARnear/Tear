@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use std::collections::HashMap;
+use tearbot_common::utils::spawn_in_span;
 use tearbot_common::{
     bot_commands::{
         MessageCommand, ModerationAction, ModerationJudgement, PromptBuilder, TgCommand,
@@ -609,7 +610,7 @@ pub async fn handle_test_message_input(
     let xeon = Arc::clone(xeon);
     let message = message.clone();
     let bot_configs = Arc::clone(bot_configs);
-    tokio::spawn(async move {
+    spawn_in_span(async move {
         let Some(bot_config) = bot_configs.get(&bot_id) else {
             return;
         };
@@ -642,7 +643,7 @@ pub async fn handle_test_message_input(
                 .reply_markup(reply_markup)
                 .await
             {
-                log::warn!("Failed to send test result: {err:?}");
+                tracing::warn!("Failed to send test result: {err:?}");
             }
             return;
         };
@@ -671,7 +672,7 @@ pub async fn handle_test_message_input(
             .reply_markup(reply_markup)
             .await
         {
-            log::warn!("Failed to send test result: {err:?}");
+            tracing::warn!("Failed to send test result: {err:?}");
         }
     });
     Ok(())

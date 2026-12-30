@@ -8,10 +8,10 @@ license = "MIT"
 tearbot-common = { path = "../tearbot-common", features = [ "tip-bot-module" ] }
 async-trait = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-log = { workspace = true }
 tokio = { workspace = true }
 anyhow = { workspace = true }
 near-kit = { workspace = true, features = ["mnemonic"] }
 near-gas = { workspace = true }
 near-token = { workspace = true }
 bigdecimal = { workspace = true }
+tracing = { workspace = true }

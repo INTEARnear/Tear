@@ -10,7 +10,6 @@ use std::{
 use bson::Bson;
 use chrono::{DateTime, Utc};
 use dashmap::DashMap;
-use log::warn;
 use near_gas::NearGas;
 use near_kit::protocol::Action;
 use near_kit::standards::FungibleToken;
@@ -42,6 +41,7 @@ use teloxide::{adaptors::throttle::Throttle, prelude::ChatId};
 use teloxide::{dispatching::UpdateFilterExt, types::ReplyParameters};
 use teloxide::{payloads::SendAnimationSetters, prelude::PreCheckoutQuery};
 use tokio::sync::RwLock;
+use tracing::{Instrument, warn};
 
 use crate::bot_commands::{
     ConnectedAccounts, ConnectedNearAccount, MessageCommand, PaymentReference, TgCommand,
@@ -51,9 +51,9 @@ use crate::utils::chat::ChatPermissionLevel;
 use crate::utils::markdownv2;
 use crate::utils::rpc::view_cached_30s;
 use crate::utils::store::PersistentCachedStore;
-use crate::utils::tokens::{StringifiedBalance, WRAP_NEAR};
+use crate::utils::tokens::{StringifiedBalance, WRAP_NEAR, format_tokens};
 use crate::utils::{UserInChat, format_duration, signing_client};
-use crate::xeon::XeonState;
+use crate::xeon::{XeonState, module_span};
 
 macro_rules! attach_thread_id {
     ($request: expr, $chat_id: expr) => {{
@@ -220,7 +220,7 @@ impl BotData {
                     } in bot.get_pending_autodelete_messages().await
                     {
                         if let Err(err) = bot.bot().delete_message(chat_id, message_id).await {
-                            log::warn!(
+                            tracing::warn!(
                                 "Failed to delete message {message_id} in {chat_id}: {err:?}"
                             );
                         }
@@ -344,7 +344,7 @@ impl BotData {
             .delete_many(keys_to_delete)
             .await
         {
-            log::error!("Failed to delete autodelete messages: {err}");
+            tracing::error!("Failed to delete autodelete messages: {err}");
         }
         to_delete
     }
@@ -411,7 +411,7 @@ impl BotData {
         {
             Ok(account) => account.map_or(0, |account| account.locked.0),
             Err(err) => {
-                log::error!(
+                tracing::error!(
                     "Failed to get TEAR staked by {account_id}, using the base referral share: {err:?}"
                 );
                 0
@@ -483,7 +483,7 @@ impl BotData {
             .await
             .unwrap_or_default()
             .unwrap_or_default();
-        log::info!("Paying referral rewards: {referral_balance:?}");
+        tracing::info!("Paying referral rewards: {referral_balance:?}");
         if referral_balance.is_empty() {
             return Err(anyhow::anyhow!("No referral rewards to pay"));
         }
@@ -498,19 +498,34 @@ impl BotData {
                 .expect("Invalid REFERRAL_PRIVATE_KEY"),
         );
         for (token_id, amount) in referral_balance {
+            let formatted_amount = format_tokens(amount.0, &token_id, None).await;
             let tx = if token_id == WRAP_NEAR || token_id == "near" {
                 referral_account
                     .transaction(account_id)
                     .add_action(Action::transfer(NearToken::from_yoctonear(amount.0)))
-                    .await?
+                    .await
             } else {
                 referral_account
                     .contract::<FungibleToken>(&token_id)
                     .transfer(account_id, amount.0, None)
                     .gas(NearGas::from_tgas(300))
-                    .await?
-            };
-            log::info!("Paying {token_id}: {:?}", tx.checked());
+                    .await
+            }
+            .inspect_err(|err| {
+                tracing::error!(
+                    "Failed to pay referral rewards of {formatted_amount} to {account_id}: {err:?}"
+                )
+            })?;
+            match tx.result() {
+                Ok(_) => tracing::info!(
+                    tx = %tx.transaction_hash(),
+                    "Paid referral rewards of {formatted_amount} to {account_id}"
+                ),
+                Err(err) => tracing::error!(
+                    tx = %tx.transaction_hash(),
+                    "Failed to pay referral rewards of {formatted_amount} to {account_id}: {err}"
+                ),
+            }
         }
         Ok(())
     }
@@ -547,13 +562,15 @@ impl BotData {
                         Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
                     }
                 }))
-                .branch(Update::filter_edited_message().endpoint(move |msg: Message| {
-                    let edited_msg_sender = edited_msg_sender.clone();
-                    async move {
-                        edited_msg_sender.send(msg).await.unwrap();
-                        Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
-                    }
-                }))
+                .branch(
+                    Update::filter_edited_message().endpoint(move |msg: Message| {
+                        let edited_msg_sender = edited_msg_sender.clone();
+                        async move {
+                            edited_msg_sender.send(msg).await.unwrap();
+                            Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
+                        }
+                    }),
+                )
                 .branch(Update::filter_callback_query().endpoint(
                     move |callback_query: CallbackQuery| {
                         let callback_query_sender = callback_query_sender.clone();
@@ -567,9 +584,10 @@ impl BotData {
                     move |pre_checkout_query: PreCheckoutQuery| {
                         let bot = bot_clone.clone();
                         async move {
-                            log::info!("Pre checkout query user={:?} query_id={:?}: {pre_checkout_query:?}",
-                                pre_checkout_query.from.id,
-                                pre_checkout_query.id
+                            tracing::info!(
+                                user = pre_checkout_query.from.id.0,
+                                request = %pre_checkout_query.id,
+                                "Pre checkout query: {pre_checkout_query:?}"
                             );
                             bot.answer_pre_checkout_query(pre_checkout_query.id, true)
                                 .await?;
@@ -581,11 +599,6 @@ impl BotData {
                     move |inline_query: InlineQuery| {
                         let inline_query_sender = inline_query_sender.clone();
                         async move {
-                            log::info!("Inline query user={:?} query_id={}: {}",
-                                inline_query.from.id,
-                                inline_query.id,
-                                inline_query.query
-                            );
                             inline_query_sender.send(inline_query).await.unwrap();
                             Ok(())
                         }
@@ -617,8 +630,31 @@ impl BotData {
         tokio::spawn(async move {
             while let Some(msg) = msg_receiver.recv().await {
                 let xeon = Arc::clone(&xeon);
-                tokio::spawn(async move {
+                let span = message_span(&msg);
+                let handle_message = async move {
                     let text = msg.text().or(msg.caption()).unwrap_or_default();
+                    let mut paid_for = None;
+                    if let Some(payment) = msg.successful_payment() {
+                        tracing::info!("Received payment: {payment:?}");
+                        let bot = xeon.bot(&me).unwrap();
+                        match bot.parse_payment_payload(&payment.invoice_payload).await {
+                            #[allow(unreachable_patterns)]
+                            Ok(payload) => paid_for = Some((payment, payload)),
+                            Err(err) => {
+                                tracing::error!(
+                                    "Can't find what a payment of {} {} is for, charge {}: {err:#}",
+                                    payment.total_amount,
+                                    payment.currency,
+                                    payment.telegram_payment_charge_id.0
+                                );
+                                return;
+                            }
+                        }
+                    } else if msg.chat.is_private() || text.starts_with('/') {
+                        tracing::info!("Message: {text}");
+                    } else {
+                        tracing::debug!("Message: {text}");
+                    }
                     for module in xeon.bot_modules().await.iter() {
                         let bot = xeon.bot(&me).unwrap();
                         let result = if text.starts_with("/start") {
@@ -628,13 +664,7 @@ impl BotData {
                                 ""
                             }
                             .to_string();
-                            log::debug!(
-                                "Start command chat={:?} user={:?} message={:?}: {data}",
-                                msg.chat.id,
-                                msg.from.as_ref().map(|u| u.id),
-                                msg.id
-                            );
-                            let res = module
+                            module
                                 .handle_message(
                                     &bot,
                                     msg.from.as_ref().map(|u| u.id),
@@ -643,9 +673,8 @@ impl BotData {
                                     text,
                                     &msg,
                                 )
-                                .await;
-                            log::debug!("Start command {text} handled");
-                            res
+                                .instrument(module_span(module.as_ref()))
+                                .await
                         } else if let Some(ref from_id) =
                             msg.from.as_ref().map(|u| u.id.0).or_else(|| {
                                 if msg.chat.id.is_user() {
@@ -656,47 +685,24 @@ impl BotData {
                             })
                         {
                             let from_id = UserId(*from_id);
-                            if let Some(payment) = msg.successful_payment() {
-                                log::info!(
-                                    "Received payment chat={:?} user={:?} message={:?}: {payment:?} for module {}",
-                                    msg.chat.id,
-                                    from_id,
-                                    msg.id,
-                                    module.name()
-                                );
-                                let res =
-                                    match bot.parse_payment_payload(&payment.invoice_payload).await
-                                    {
-                                        #[allow(unreachable_patterns)]
-                                        Ok(payload) => {
-                                            module
-                                                .handle_payment(
-                                                    &bot,
-                                                    from_id,
-                                                    msg.chat.id,
-                                                    payment.subscription_expiration_date,
-                                                    payment.telegram_payment_charge_id.0.clone(),
-                                                    payment.is_recurring,
-                                                    payment.is_first_recurring,
-                                                    payload,
-                                                )
-                                                .await
-                                        }
-                                        Err(err) => Err(err),
-                                    };
-                                log::debug!("Payment {} handled", payment.invoice_payload);
-                                res
+                            if let Some((payment, payload)) = &paid_for {
+                                module
+                                    .handle_payment(
+                                        &bot,
+                                        from_id,
+                                        msg.chat.id,
+                                        payment.subscription_expiration_date,
+                                        payment.telegram_payment_charge_id.0.clone(),
+                                        payment.is_recurring,
+                                        payment.is_first_recurring,
+                                        payload.clone(),
+                                    )
+                                    .instrument(module_span(module.as_ref()))
+                                    .await
                             } else if let Some(command) =
                                 bot.get_message_command(&from_id, &msg.chat.id).await
                             {
-                                log::debug!(
-                                    "chat={:?} user={:?} message={:?} (command {command:?}): {text}, module: {}",
-                                    msg.chat.id,
-                                    from_id,
-                                    msg.id,
-                                    module.name()
-                                );
-                                let res = module
+                                module
                                     .handle_message(
                                         &bot,
                                         Some(from_id),
@@ -705,18 +711,10 @@ impl BotData {
                                         text,
                                         &msg,
                                     )
-                                    .await;
-                                log::debug!("Message with command handled");
-                                res
+                                    .instrument(module_span(module.as_ref()))
+                                    .await
                             } else {
-                                log::debug!(
-                                    "chat={:?} user={:?} message={:?} message (no command): {text}, module: {}",
-                                    msg.chat.id,
-                                    from_id,
-                                    msg.id,
-                                    module.name()
-                                );
-                                let res = module
+                                module
                                     .handle_message(
                                         &bot,
                                         Some(from_id),
@@ -725,23 +723,21 @@ impl BotData {
                                         text,
                                         &msg,
                                     )
-                                    .await;
-                                log::debug!("Message with no command handled");
-                                res
+                                    .instrument(module_span(module.as_ref()))
+                                    .await
                             }
                         } else {
                             Ok(())
                         };
                         if let Err(err) = result {
-                            warn!(
-                                "Error handling message {} in module {}: {:?}",
-                                text,
-                                module.name(),
-                                err
+                            tracing::error!(
+                                module = module.name(),
+                                "Failed to handle message: {err:?}, text: {text}"
                             );
                         }
                     }
-                });
+                };
+                tokio::spawn(handle_message.instrument(span));
             }
         });
 
@@ -749,8 +745,10 @@ impl BotData {
         tokio::spawn(async move {
             while let Some(msg) = edited_msg_receiver.recv().await {
                 let xeon = Arc::clone(&xeon);
-                tokio::spawn(async move {
+                let span = message_span(&msg);
+                let handle_edited_message = async move {
                     let text = msg.text().or(msg.caption()).unwrap_or_default();
+                    tracing::debug!("Edited message: {text}");
                     if let Some(ref from_id) = msg.from.as_ref().map(|u| u.id.0).or_else(|| {
                         if msg.chat.id.is_user() {
                             Some(msg.chat.id.0.try_into().unwrap())
@@ -761,27 +759,20 @@ impl BotData {
                         let from_id = UserId(*from_id);
                         for module in xeon.bot_modules().await.iter() {
                             let bot = xeon.bot(&me).unwrap();
-                            log::debug!(
-                                "chat={:?} user={:?} message={:?} edited message: {text}, module: {}",
-                                msg.chat.id,
-                                from_id,
-                                msg.id,
-                                module.name()
-                            );
                             if let Err(err) = module
                                 .handle_edit_message(&bot, Some(from_id), msg.chat.id, text, &msg)
+                                .instrument(module_span(module.as_ref()))
                                 .await
                             {
-                                warn!(
-                                    "Error handling edited message {} in module {}: {:?}",
-                                    text,
-                                    module.name(),
-                                    err
+                                tracing::error!(
+                                    module = module.name(),
+                                    "Failed to handle edited message: {err:?}, text: {text}"
                                 );
                             }
                         }
                     }
-                });
+                };
+                tokio::spawn(handle_edited_message.instrument(span));
             }
         });
 
@@ -789,18 +780,31 @@ impl BotData {
         tokio::spawn(async move {
             while let Some(callback_query) = callback_query_receiver.recv().await {
                 let xeon = Arc::clone(&xeon);
-                tokio::spawn(async move {
+                let span = tracing::info_span!(
+                    "button",
+                    request = %callback_query.id,
+                    user = callback_query.from.id.0,
+                    username = callback_query.from.username,
+                    chat = callback_query.message.as_ref().map(|m| m.chat().id.0),
+                );
+                let handle_button = async move {
                     if let Some(data) = &callback_query.data
                         && data != DONT_CARE
                     {
                         let bot = xeon.bot(&me).unwrap();
                         let chat_id = callback_query.message.as_ref().map(|m| m.chat().id);
-                        if let Err(err) = bot
+                        match bot
                             .parse_callback_data(data, callback_query.from.id, chat_id)
                             .await
                         {
-                            warn!("Rejected callback data {data}: {err:?}");
-                            return;
+                            // Cut, as a command can have a whole photo
+                            Ok(command) => {
+                                tracing::info!("Pressed {:.1000}", format!("{command:?}"))
+                            }
+                            Err(err) => {
+                                warn!("Rejected callback data {data}: {err:?}");
+                                return;
+                            }
                         }
                     }
                     match (
@@ -831,19 +835,19 @@ impl BotData {
                                     Some(message.id()),
                                     &data,
                                 );
-                                log::debug!("Callback data: {data}, module: {}", module.name());
                                 let mut query = Some(MustAnswerCallbackQuery {
                                     bot_id: me,
                                     callback_query: callback_query.id.clone(),
                                     callback_query_answered: false,
                                 });
-                                if let Err(err) = module.handle_callback(context, &mut query).await
+                                if let Err(err) = module
+                                    .handle_callback(context, &mut query)
+                                    .instrument(module_span(module.as_ref()))
+                                    .await
                                 {
-                                    warn!(
-                                        "Error handling callback data {} in module {}: {:?}",
-                                        data,
-                                        module.name(),
-                                        err
+                                    tracing::error!(
+                                        module = module.name(),
+                                        "Failed to handle callback data: {err:?}, data: {data}"
                                     );
                                 }
                                 if let Some(query) = query {
@@ -854,10 +858,6 @@ impl BotData {
                         (Some(data), None, Some(inline_message_id)) => {
                             for module in xeon.bot_modules().await.iter() {
                                 let bot = xeon.bot(&me).unwrap();
-                                log::debug!(
-                                    "Inline callback data: {data}, module: {}",
-                                    module.name()
-                                );
                                 let mut query = Some(MustAnswerCallbackQuery {
                                     bot_id: me,
                                     callback_query: callback_query.id.clone(),
@@ -871,13 +871,12 @@ impl BotData {
                                         &data,
                                         &mut query,
                                     )
+                                    .instrument(module_span(module.as_ref()))
                                     .await
                                 {
-                                    warn!(
-                                        "Error handling inline callback data {} in module {}: {:?}",
-                                        data,
-                                        module.name(),
-                                        err
+                                    tracing::error!(
+                                        module = module.name(),
+                                        "Failed to handle inline callback data: {err:?}, data: {data}"
                                     );
                                 }
                                 if let Some(query) = query {
@@ -887,7 +886,8 @@ impl BotData {
                         }
                         _ => {}
                     }
-                });
+                };
+                tokio::spawn(handle_button.instrument(span));
             }
         });
 
@@ -895,12 +895,22 @@ impl BotData {
         tokio::spawn(async move {
             while let Some(inline_query) = inline_query_receiver.recv().await {
                 let xeon = Arc::clone(&xeon);
-                tokio::spawn(async move {
+                let span = tracing::info_span!(
+                    "inline_query",
+                    request = %inline_query.id,
+                    user = inline_query.from.id.0,
+                    username = inline_query.from.username,
+                );
+                let handle_inline_query = async move {
+                    tracing::info!("Inline query: {}", inline_query.query);
                     let bot = xeon.bot(&me).unwrap();
                     let mut results = Vec::new();
                     for module in xeon.bot_modules().await.iter() {
                         let bot = xeon.bot(&me).unwrap();
-                        let module_results = module.handle_inline_query(&bot, &inline_query).await;
+                        let module_results = module
+                            .handle_inline_query(&bot, &inline_query)
+                            .instrument(module_span(module.as_ref()))
+                            .await;
                         results.extend(module_results);
                     }
                     if let Err(err) = bot
@@ -910,11 +920,12 @@ impl BotData {
                         .cache_time(0)
                         .await
                     {
-                        log::error!(
+                        tracing::error!(
                             "Error answering inline query {inline_query:?}: {err:?}\n\nTried to answer: {results:?}"
                         );
                     }
-                });
+                };
+                tokio::spawn(handle_inline_query.instrument(span));
             }
         });
         Ok(())
@@ -949,7 +960,8 @@ impl BotData {
                 .parse_mode(ParseMode::MarkdownV2)
                 .reply_markup(reply_markup)
                 .await
-                .inspect_err(log_send_error(chat_id, caption))?;
+                .inspect(log_sent)
+                .inspect_err(log_send_error(chat_id))?;
         if let Some(photo) = message.photo().and_then(|p| p.last()) {
             let file_id = photo.file.id.clone();
             self.photo_file_id_cache
@@ -987,10 +999,13 @@ impl BotData {
         .reply_markup(reply_markup.clone())
         .await;
         let message = match result {
-            Ok(message) => message,
+            Ok(message) => {
+                log_sent(&message);
+                message
+            }
             // Telegram only takes some file types by URL, and can't download from every server
             Err(RequestError::Api(err)) => {
-                log::warn!("Failed to send animation {url} to {chat_id:?}: {err:?}");
+                tracing::warn!("Failed to send animation {url} to {chat_id:?}: {err:?}");
                 self.send_text_message(chat_id, caption, reply_markup)
                     .await?;
                 return Ok(());
@@ -1030,10 +1045,13 @@ impl BotData {
             .reply_markup(reply_markup.clone())
             .await;
         let message = match result {
-            Ok(message) => message,
+            Ok(message) => {
+                log_sent(&message);
+                message
+            }
             // Telegram only takes some file types by URL, and can't download from every server
             Err(RequestError::Api(err)) => {
-                log::warn!("Failed to send audio {url} to {chat_id:?}: {err:?}");
+                tracing::warn!("Failed to send audio {url} to {chat_id:?}: {err:?}");
                 self.send_text_message(chat_id, caption, reply_markup)
                     .await?;
                 return Ok(());
@@ -1063,7 +1081,9 @@ impl BotData {
         .caption(&caption)
         .parse_mode(ParseMode::MarkdownV2)
         .reply_markup(reply_markup)
-        .await?;
+        .await
+        .inspect(log_sent)
+        .inspect_err(log_send_error(chat_id))?;
         Ok(())
     }
 
@@ -1082,7 +1102,9 @@ impl BotData {
         .caption(&caption)
         .parse_mode(ParseMode::MarkdownV2)
         .reply_markup(reply_markup)
-        .await?;
+        .await
+        .inspect(log_sent)
+        .inspect_err(log_send_error(chat_id))?;
         Ok(())
     }
 
@@ -1101,7 +1123,9 @@ impl BotData {
         .caption(&caption)
         .parse_mode(ParseMode::MarkdownV2)
         .reply_markup(reply_markup)
-        .await?;
+        .await
+        .inspect(log_sent)
+        .inspect_err(log_send_error(chat_id))?;
         Ok(())
     }
 
@@ -1124,7 +1148,8 @@ impl BotData {
         .parse_mode(ParseMode::MarkdownV2)
         .reply_markup(reply_markup)
         .await
-        .inspect_err(log_send_error(chat_id, caption))?;
+        .inspect(log_sent)
+        .inspect_err(log_send_error(chat_id))?;
         Ok(())
     }
 
@@ -1146,7 +1171,8 @@ impl BotData {
                     show_above_text: false,
                 })
                 .await
-                .inspect_err(log_send_error(chat_id, message))?,
+                .inspect(log_sent)
+                .inspect_err(log_send_error(chat_id))?,
         )
     }
 
@@ -1166,7 +1192,8 @@ impl BotData {
                 show_above_text: false,
             })
             .await
-            .inspect_err(log_send_error(chat_id, message))?;
+            .inspect(log_sent)
+            .inspect_err(log_send_error(chat_id))?;
         Ok(())
     }
 
@@ -1253,11 +1280,16 @@ impl BotData {
                 chat_id: *in_chat_id,
             })
             .await?;
-        bson::from_bson(command)
-            .inspect_err(|err| {
-                warn!("Ignored message command of user {user_id} in {in_chat_id}: {err:?}")
-            })
-            .ok()
+        match bson::from_bson(command) {
+            Ok(command) => Some(command),
+            Err(err) => {
+                warn!("Removing message command of user {user_id} in {in_chat_id}: {err:?}");
+                self.remove_message_command_in_chat(user_id, in_chat_id)
+                    .await
+                    .expect("Failed to remove from MongoDB");
+                None
+            }
+        }
     }
 
     pub async fn set_message_command(
@@ -1337,7 +1369,9 @@ impl BotData {
         .caption("The response was too long, so it was sent as a file\\.")
         .parse_mode(ParseMode::MarkdownV2)
         .reply_markup(reply_markup)
-        .await?)
+        .await
+        .inspect(log_sent)
+        .inspect_err(log_send_error(chat_id))?)
     }
 
     pub async fn send(
@@ -1350,7 +1384,7 @@ impl BotData {
         let text = text.into();
         let chat_id = chat_id.into();
 
-        Ok(match attachment {
+        let result = match attachment {
             Attachment::None => {
                 let reply_markup: ReplyMarkup = reply_markup.into();
                 if !markdownv2::fits_in_message(&text) {
@@ -1374,134 +1408,149 @@ impl BotData {
                     Err(RequestError::Api(ApiError::Unknown(error_text)))
                         if error_text == ENTITIES_TOO_LONG =>
                     {
-                        log::warn!("Message entities are too long, sending as a file: {text:?}");
+                        tracing::warn!("Message entities are too long, sending as a file");
                         return self.send_as_document(chat_id, text, reply_markup).await;
                     }
-                    result => result.inspect_err(log_send_error(chat_id, text))?,
+                    result => result,
                 }
             }
-            Attachment::PhotoUrl(url) => attach_thread_id!(
-                self.bot.send_photo(chat_id.chat_id(), InputFile::url(url)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::PhotoFileId(file_id) => attach_thread_id!(
-                self.bot
-                    .send_photo(chat_id.chat_id(), InputFile::file_id(file_id)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::PhotoBytes(bytes) => attach_thread_id!(
-                self.bot
-                    .send_photo(chat_id.chat_id(), InputFile::memory(bytes)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::AnimationUrl(url) => attach_thread_id!(
-                self.bot
-                    .send_animation(chat_id.chat_id(), InputFile::url(url)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::AnimationFileId(file_id) => attach_thread_id!(
-                self.bot
-                    .send_animation(chat_id.chat_id(), InputFile::file_id(file_id)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::AudioUrl(url) => attach_thread_id!(
-                self.bot.send_audio(chat_id.chat_id(), InputFile::url(url)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::AudioFileId(file_id) => attach_thread_id!(
-                self.bot
-                    .send_audio(chat_id.chat_id(), InputFile::file_id(file_id)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::VideoUrl(url) => attach_thread_id!(
-                self.bot.send_video(chat_id.chat_id(), InputFile::url(url)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::VideoFileId(file_id) => attach_thread_id!(
-                self.bot
-                    .send_video(chat_id.chat_id(), InputFile::file_id(file_id)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::DocumentUrl(url, file_name) => attach_thread_id!(
-                self.bot
-                    .send_document(chat_id.chat_id(), InputFile::url(url).file_name(file_name)),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::DocumentText(content, file_name) => attach_thread_id!(
-                self.bot.send_document(
-                    chat_id.chat_id(),
-                    InputFile::memory(content).file_name(file_name)
-                ),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-            Attachment::DocumentFileId(file_id, file_name) => attach_thread_id!(
-                self.bot.send_document(
-                    chat_id.chat_id(),
-                    InputFile::file_id(file_id).file_name(file_name)
-                ),
-                chat_id
-            )
-            .caption(text.clone())
-            .parse_mode(ParseMode::MarkdownV2)
-            .reply_markup(reply_markup)
-            .await
-            .inspect_err(log_send_error(chat_id, text))?,
-        })
+            Attachment::PhotoUrl(url) => {
+                attach_thread_id!(
+                    self.bot.send_photo(chat_id.chat_id(), InputFile::url(url)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::PhotoFileId(file_id) => {
+                attach_thread_id!(
+                    self.bot
+                        .send_photo(chat_id.chat_id(), InputFile::file_id(file_id)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::PhotoBytes(bytes) => {
+                attach_thread_id!(
+                    self.bot
+                        .send_photo(chat_id.chat_id(), InputFile::memory(bytes)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::AnimationUrl(url) => {
+                attach_thread_id!(
+                    self.bot
+                        .send_animation(chat_id.chat_id(), InputFile::url(url)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::AnimationFileId(file_id) => {
+                attach_thread_id!(
+                    self.bot
+                        .send_animation(chat_id.chat_id(), InputFile::file_id(file_id)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::AudioUrl(url) => {
+                attach_thread_id!(
+                    self.bot.send_audio(chat_id.chat_id(), InputFile::url(url)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::AudioFileId(file_id) => {
+                attach_thread_id!(
+                    self.bot
+                        .send_audio(chat_id.chat_id(), InputFile::file_id(file_id)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::VideoUrl(url) => {
+                attach_thread_id!(
+                    self.bot.send_video(chat_id.chat_id(), InputFile::url(url)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::VideoFileId(file_id) => {
+                attach_thread_id!(
+                    self.bot
+                        .send_video(chat_id.chat_id(), InputFile::file_id(file_id)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::DocumentUrl(url, file_name) => {
+                attach_thread_id!(
+                    self.bot
+                        .send_document(chat_id.chat_id(), InputFile::url(url).file_name(file_name)),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::DocumentText(content, file_name) => {
+                attach_thread_id!(
+                    self.bot.send_document(
+                        chat_id.chat_id(),
+                        InputFile::memory(content).file_name(file_name)
+                    ),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+            Attachment::DocumentFileId(file_id, file_name) => {
+                attach_thread_id!(
+                    self.bot.send_document(
+                        chat_id.chat_id(),
+                        InputFile::file_id(file_id).file_name(file_name)
+                    ),
+                    chat_id
+                )
+                .caption(text)
+                .parse_mode(ParseMode::MarkdownV2)
+                .reply_markup(reply_markup)
+                .await
+            }
+        };
+        Ok(result
+            .inspect(log_sent)
+            .inspect_err(log_send_error(chat_id))?)
     }
 
     pub async fn reached_notification_limit(&self, chat_id: ChatId) -> bool {
@@ -1551,6 +1600,11 @@ impl BotData {
         }
         self.last_message_limit_notification
             .insert(chat_id, Instant::now());
+        tracing::info!(
+            chat = chat_id.0,
+            "Reached the limit of {limit} notifications in {}, dropping the next ones",
+            format_duration(duration)
+        );
         let bot = self.bot.clone();
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(10)).await; // Make sure this is the last message after all notifications are sent
@@ -1737,7 +1791,7 @@ impl<'a> TgCallbackContext<'a> {
                 }
                 Err(RequestError::Api(ApiError::Unknown(error_text))) => {
                     if error_text == ENTITIES_TOO_LONG {
-                        log::warn!("Message entities are too long, sending as a file: {text:?}");
+                        tracing::warn!("Message entities are too long, sending as a file");
                         let message = self
                             .bot
                             .send_as_document(self.chat_id, text, reply_markup.into())
@@ -1797,11 +1851,10 @@ impl<'a> TgCallbackContext<'a> {
         text: impl Into<String>,
         reply_markup: impl Into<ReplyMarkup>,
     ) -> Result<Message, anyhow::Error> {
-        let text = text.into();
         let message = self
             .bot
             .bot()
-            .send_message(self.chat_id.chat_id(), text.clone())
+            .send_message(self.chat_id.chat_id(), text.into())
             .reply_parameters(ReplyParameters {
                 message_id: self
                     .message_id()
@@ -1819,7 +1872,8 @@ impl<'a> TgCallbackContext<'a> {
                 show_above_text: false,
             })
             .await
-            .inspect_err(log_send_error(self.chat_id, text))?;
+            .inspect(log_sent)
+            .inspect_err(log_send_error(self.chat_id))?;
         Ok(message)
     }
 }
@@ -1879,17 +1933,39 @@ impl Drop for MustAnswerCallbackQuery {
 /// Undocumented server limit on the total size of message entities, mostly link URLs
 const ENTITIES_TOO_LONG: &str = "Bad Request: ENTITIES_TOO_LONG";
 
-fn log_send_error(
-    chat_id: impl Into<NotificationDestination>,
-    text: impl Into<String>,
-) -> impl FnOnce(&RequestError) {
-    let chat_id = chat_id.into();
-    let text = text.into();
-    move |err| {
-        log::warn!("Failed to send message to {chat_id:?}: {err:?}");
-        if let RequestError::Api(ApiError::CantParseEntities(s)) = err {
-            log::warn!("Can't parse entities in message: {s}\n{text:?}");
-        }
+fn message_span(message: &Message) -> tracing::Span {
+    tracing::info_span!(
+        "message",
+        request = format!("{}/{}", message.chat.id, message.id),
+        user = message.from.as_ref().map(|user| user.id.0),
+        username = message
+            .from
+            .as_ref()
+            .and_then(|user| user.username.as_deref()),
+        chat = message.chat.id.0,
+    )
+}
+
+fn log_sent(message: &Message) {
+    let chat = message.chat.id.0;
+    tracing::info!(chat, "Sent message {} to {chat}", message.id);
+}
+
+/// Without the text of the message, as it can have secrets
+fn log_send_error(chat_id: impl Into<NotificationDestination>) -> impl FnOnce(&RequestError) {
+    let chat = chat_id.into().chat_id().0;
+    move |err| match err {
+        RequestError::Api(
+            ApiError::BotBlocked
+            | ApiError::BotKicked
+            | ApiError::BotKickedFromSupergroup
+            | ApiError::BotKickedFromChannel
+            | ApiError::CantInitiateConversation
+            | ApiError::ChatNotFound
+            | ApiError::GroupDeactivated
+            | ApiError::UserDeactivated,
+        ) => tracing::info!(chat, "Can't reach {chat}: {err}"),
+        _ => tracing::warn!(chat, "Failed to send a message to {chat}: {err}"),
     }
 }
 

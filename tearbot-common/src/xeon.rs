@@ -33,6 +33,7 @@ use teloxide::prelude::{ChatId, Message, UserId};
 use teloxide::types::{InlineQuery, InlineQueryResult};
 use tokio::sync::{RwLock, RwLockReadGuard};
 use tokio_tungstenite::tungstenite::Message as WebSocketMessage;
+use tracing::Instrument;
 
 pub struct Xeon {
     state: Arc<XeonState>,
@@ -54,7 +55,10 @@ impl Xeon {
 
     pub async fn start_tg_bots(&self) -> Result<(), anyhow::Error> {
         for module in self.state.bot_modules().await.iter() {
-            module.start().await?;
+            module
+                .start()
+                .instrument(module_span(module.as_ref()))
+                .await?;
         }
 
         for bot in self.state.bots() {
@@ -350,7 +354,7 @@ async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
         let mut stream = match tokio_tungstenite::connect_async(INTEAR_API_WEBSOCKET_URL).await {
             Ok((stream, _)) => stream,
             Err(err) => {
-                log::warn!("Failed to connect to Intear API: {err}");
+                tracing::warn!("Failed to connect to Intear API: {err}");
                 tokio::time::sleep(RECONNECT_DELAY).await;
                 continue;
             }
@@ -359,22 +363,22 @@ async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
             let message = match tokio::time::timeout(SILENCE_TIMEOUT, stream.next()).await {
                 Ok(Some(Ok(message))) => message,
                 Ok(Some(Err(err))) => {
-                    log::warn!("Intear API connection failed: {err}");
+                    tracing::warn!("Intear API connection failed: {err}");
                     break;
                 }
                 Ok(None) => {
-                    log::warn!("Intear API connection closed");
+                    tracing::warn!("Intear API connection closed");
                     break;
                 }
                 Err(_) => {
-                    log::warn!("Intear API sent nothing for {SILENCE_TIMEOUT:?}");
+                    tracing::warn!("Intear API sent nothing for {SILENCE_TIMEOUT:?}");
                     break;
                 }
             };
             let text = match message {
                 WebSocketMessage::Text(text) => text,
                 WebSocketMessage::Close(frame) => {
-                    log::warn!("Intear API is closing the connection: {frame:?}");
+                    tracing::warn!("Intear API is closing the connection: {frame:?}");
                     continue;
                 }
                 // Pings are answered by tungstenite, and the server doesn't send binary messages
@@ -403,7 +407,7 @@ async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
                             .send(WebSocketMessage::Text(request.to_string()))
                             .await
                         {
-                            log::warn!("Failed to subscribe to Intear API tokens: {err}");
+                            tracing::warn!("Failed to subscribe to Intear API tokens: {err}");
                             break;
                         }
                         continue;
@@ -414,7 +418,7 @@ async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
                         error.code, error.message
                     ),
                     ServerMessage::SubscriptionEnded { end } => {
-                        log::warn!(
+                        tracing::warn!(
                             "Intear API ended token subscription: {}: {}",
                             end.code,
                             end.message
@@ -446,11 +450,15 @@ async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
                         new_prices.insert(near.clone(), wrap_near_info);
                         *prices.write().await = new_prices;
                         last_height = Some(height);
+                        tracing::info!("Subscribed to Intear API tokens");
                         continue;
                     }
                     ServerMessage::Subscribed {
                         result: SubscriptionResult::Resumed(changes),
-                    } => changes,
+                    } => {
+                        tracing::info!("Resumed Intear API tokens");
+                        changes
+                    }
                     ServerMessage::Push(changes) => changes,
                 };
             let mut prices = prices.write().await;
@@ -486,12 +494,16 @@ pub(crate) fn parse_token_info(
     fields: &serde_json::Map<String, serde_json::Value>,
 ) -> Option<TokenInfo> {
     serde_json::from_value(serde_json::Value::Object(fields.clone()))
-        .inspect_err(|err| log::error!("Failed to parse Intear API token {fields:?}: {err:?}"))
+        .inspect_err(|err| tracing::error!("Failed to parse Intear API token {fields:?}: {err:?}"))
         .ok()
 }
 
 pub trait Resource: 'static {
     type Key: Any;
+}
+
+pub(crate) fn module_span(module: &dyn XeonBotModule) -> tracing::Span {
+    tracing::info_span!("module", module = module.name())
 }
 
 #[async_trait]

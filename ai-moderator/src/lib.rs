@@ -14,6 +14,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
 use tearbot_common::utils::ai::Model;
+use tearbot_common::utils::spawn_in_span;
 use tearbot_common::{
     bot_commands::{
         MessageCommand, ModerationAction, ModerationJudgement, PaymentReference, TgCommand,
@@ -68,7 +69,7 @@ impl XeonBotModule for AiModeratorModule {
     async fn start(&self) -> Result<(), anyhow::Error> {
         let bot_configs = Arc::clone(&self.bot_configs);
         let xeon = Arc::clone(&self.xeon);
-        tokio::spawn(async move {
+        spawn_in_span(async move {
             let mut interval = tokio::time::interval(Duration::from_secs(60 * 60));
             loop {
                 payments::run_billing_cycle(&bot_configs, &xeon).await;
@@ -116,7 +117,7 @@ impl XeonBotModule for AiModeratorModule {
         text: &str,
         message: &Message,
     ) -> Result<(), anyhow::Error> {
-        log::debug!(
+        tracing::debug!(
             "Handling message {} in {chat_id} from {user_id:?} with command {command:?} and text `{text}`",
             message.id
         );
@@ -177,10 +178,10 @@ impl XeonBotModule for AiModeratorModule {
                 features::greeting::handle_greeting(bot, chat_id, message, bot_config).await?;
             }
 
-            log::debug!("Moderating message {}", message.id);
+            tracing::debug!("Moderating message {}", message.id);
             self.moderate_message(bot, chat_id, user_id, message.clone())
                 .await?;
-            log::debug!("Message {} moderated", message.id);
+            tracing::debug!("Message {} moderated", message.id);
         }
         match command {
             MessageCommand::AiModeratorFirstMessages(target_chat_id) => {
@@ -320,10 +321,10 @@ impl XeonBotModule for AiModeratorModule {
         };
 
         if !chat_id.is_user() {
-            log::debug!("Moderating edited message {}", message.id);
+            tracing::debug!("Moderating edited message {}", message.id);
             self.moderate_message(bot, chat_id, user_id, message.clone())
                 .await?;
-            log::debug!("Edited message {} moderated", message.id);
+            tracing::debug!("Edited message {} moderated", message.id);
         }
         Ok(())
     }
@@ -341,7 +342,7 @@ impl XeonBotModule for AiModeratorModule {
                 // Commands in public chat
                 TgCommand::AiModeratorReportDelete(chat_id, message_id) => {
                     let Some(bot_message_id) = ctx.message_id() else {
-                        log::error!(
+                        tracing::error!(
                             "Expected message_id to be Some in AiModeratorReportDelete handler"
                         );
                         return Ok(());
@@ -419,14 +420,14 @@ impl XeonBotModule for AiModeratorModule {
                                     Utc::now() + Duration::from_secs(10),
                                 )
                                 .await?;
-                            log::warn!("Failed to delete message: {err}");
+                            tracing::warn!("Failed to delete message: {err}");
                         }
                     }
                     return Ok(());
                 }
                 TgCommand::AiModeratorReportBan(chat_id, user_id) => {
                     let Some(bot_message_id) = ctx.message_id() else {
-                        log::error!(
+                        tracing::error!(
                             "Expected message_id to be Some in AiModeratorReportBan handler"
                         );
                         return Ok(());
@@ -478,7 +479,9 @@ impl XeonBotModule for AiModeratorModule {
                                             .delete_messages(chat_id, chunk.to_vec())
                                             .await
                                         {
-                                            log::warn!("Failed to delete cached messages: {err}");
+                                            tracing::warn!(
+                                                "Failed to delete cached messages: {err}"
+                                            );
                                         }
                                     }
                                 }
@@ -526,7 +529,7 @@ impl XeonBotModule for AiModeratorModule {
                                     Utc::now() + Duration::from_secs(10),
                                 )
                                 .await?;
-                            log::warn!("Failed to ban user: {err}");
+                            tracing::warn!("Failed to ban user: {err}");
                         }
                     }
                     return Ok(());
@@ -1147,7 +1150,7 @@ impl AiModeratorBotConfig {
             .insert_or_update(chat_user, messages_sent + 1)
             .await
         {
-            log::error!("Failed to increment messages sent: {err}");
+            tracing::error!("Failed to increment messages sent: {err}");
         }
         messages_sent
     }
@@ -1163,7 +1166,6 @@ impl AiModeratorModule {
             let bot_id = bot.id();
             let config = AiModeratorBotConfig::new(xeon.db(), bot_id).await?;
             bot_configs.insert(bot_id, config);
-            log::info!("AI Moderator config loaded for bot {bot_id}");
         }
 
         Ok(Self {
@@ -1200,7 +1202,7 @@ impl AiModeratorModule {
         let chat_config = if let Some(mut chat_config) = bot_config.chat_configs.get(&chat_id).await
         {
             if !chat_config.enabled {
-                log::debug!("Skipping moderation because chat {chat_id} is disabled");
+                tracing::debug!("Skipping moderation because chat {chat_id} is disabled");
                 return Ok(());
             }
 
@@ -1212,7 +1214,7 @@ impl AiModeratorModule {
             )
             .await
             {
-                log::debug!("Deleted join/leave message, skipping further moderation");
+                tracing::debug!("Deleted join/leave message, skipping further moderation");
                 return Ok(());
             }
 
@@ -1223,7 +1225,7 @@ impl AiModeratorModule {
                     MessageKind::NewChatMembers(_) | MessageKind::LeftChatMember(_)
                 )
             {
-                log::debug!("Skipping moderation for admin message {}", message.id);
+                tracing::debug!("Skipping moderation for admin message {}", message.id);
                 return Ok(());
             }
 
@@ -1245,14 +1247,14 @@ impl AiModeratorModule {
         } else {
             return Ok(());
         };
-        log::debug!("Chat config received for message {}", message.id);
+        tracing::debug!("Chat config received for message {}", message.id);
 
         let bot_configs = Arc::clone(&self.bot_configs);
         let xeon = Arc::clone(&self.xeon);
         let bot_id = bot.id();
         let message = message.clone();
         let chat_config = chat_config.clone();
-        tokio::spawn(async move {
+        spawn_in_span(async move {
             let result: Result<(), anyhow::Error> = async {
                 let bot = xeon.bot(&bot_id).unwrap();
                 let Some(bot_config) = bot_configs.get(&bot_id) else {
@@ -1291,15 +1293,13 @@ impl AiModeratorModule {
                     };
                     for human_moderator in human_moderators.split(',') {
                         let human_moderator = ChatId(human_moderator.parse().expect("Invalid chat ID of a human moderator"));
-                        if let Err(err) = bot.send(
+                        let _ = bot.send(
                             human_moderator,
                             report_message_text.clone(),
                             InlineKeyboardMarkup::default(),
                             report_message_attachment.clone()
                         )
-                        .await {
-                            log::warn!("Failed to send report message to human moderator {human_moderator}: {err:?}");
-                        }
+                        .await;
                     }
                 }
 
@@ -1402,6 +1402,12 @@ impl AiModeratorModule {
                         other => other,
                     }
                 };
+                if action != ModerationAction::Ok {
+                    tracing::info!(
+                        "Rated {judgement:?}, action: {action:?}{}, because: {reasoning}, message: {message_text}",
+                        if chat_config.debug_mode { " (not done in testing mode)" } else { "" }
+                    );
+                }
                 let chat_name = markdown::escape(&get_chat_title_cached_5m(bot.bot(), chat_id.into()).await?.unwrap_or_default());
                 let mut original_message_text = utils::get_user_written_text(&message).unwrap_or_default();
                 if let Some(quote) = message.quote() {
@@ -1417,7 +1423,7 @@ impl AiModeratorModule {
                                     .ban_chat_member(chat_id, user_id)
                                     .revoke_messages(true)
                                     .await {
-                                        log::warn!("Failed to ban user: {err}");
+                                        tracing::warn!("Failed to ban user: {err}");
                                         bot
                                             .bot()
                                             .delete_message(chat_id, message.id)
@@ -1428,7 +1434,7 @@ impl AiModeratorModule {
                                             // Delete messages in batches of 100 (Telegram API limit)
                                             for chunk in message_ids.chunks(100) {
                                                 if let Err(err) = bot.bot().delete_messages(chat_id, chunk.to_vec()).await {
-                                                    log::warn!("Failed to delete cached messages: {err}");
+                                                    tracing::warn!("Failed to delete cached messages: {err}");
                                                 }
                                             }
                                         }
@@ -1438,7 +1444,7 @@ impl AiModeratorModule {
                             .bot()
                             .ban_chat_sender_chat(chat_id, sender_id)
                             .await {
-                                log::warn!("Failed to ban sender chat: {err}");
+                                tracing::warn!("Failed to ban sender chat: {err}");
                                 bot
                                     .bot()
                                     .delete_message(chat_id, message.id)
@@ -1514,7 +1520,9 @@ impl AiModeratorModule {
                     }
                     ModerationAction::Mute => {
                         if !chat_config.debug_mode {
-                            let _ = bot.bot().delete_message(chat_id, message.id).await;
+                            if let Err(err) = bot.bot().delete_message(chat_id, message.id).await {
+                                tracing::warn!("Failed to delete a message: {err}");
+                            }
                             let result = if let Some(user_id) = sender_id.as_user() {
                                 if let Err(err) = bot
                                     .bot()
@@ -1525,7 +1533,7 @@ impl AiModeratorModule {
                                     )
                                     .await
                                 {
-                                    log::warn!("Failed to mute user: {err}");
+                                    tracing::warn!("Failed to mute user: {err}");
                                     Ok(True)
                                 } else {
                                     Ok(True)
@@ -1609,7 +1617,9 @@ impl AiModeratorModule {
                     }
                     ModerationAction::TempMute(d) => {
                         if !chat_config.debug_mode {
-                            let _ = bot.bot().delete_message(chat_id, message.id).await;
+                            if let Err(err) = bot.bot().delete_message(chat_id, message.id).await {
+                                tracing::warn!("Failed to delete a message: {err}");
+                            }
                             let result = if let Some(user_id) = sender_id.as_user() {
                                 if let Err(err) = bot
                                     .bot()
@@ -1617,7 +1627,7 @@ impl AiModeratorModule {
                                     .until_date(chrono::Utc::now() + d)
                                     .await
                                 {
-                                    log::warn!("Failed to temp mute user: {err}");
+                                    tracing::warn!("Failed to temp mute user: {err}");
                                     Ok(True)
                                 } else {
                                     Ok(True)
@@ -1704,6 +1714,7 @@ impl AiModeratorModule {
                             && let Err(RequestError::Api(err)) =
                                 bot.bot().delete_message(chat_id, message.id).await
                             {
+                                tracing::warn!("Failed to delete a message: {err}");
                                 let err = match err {
                                     ApiError::Unknown(err) => {
                                         err.trim_start_matches("Bad Request: ").to_owned()
@@ -1867,7 +1878,7 @@ impl AiModeratorModule {
                 Ok(())
             }.await;
             if let Err(err) = result {
-                log::warn!("Failed to moderate message: {err:?}");
+                tracing::warn!("Failed to moderate message: {err:?}");
             }
         });
         Ok(())

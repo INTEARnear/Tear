@@ -52,7 +52,6 @@ impl PriceCommandsModule {
             let bot_id = bot.id();
             let config = PriceCommandsConfig::new(xeon.db(), bot_id).await?;
             bot_configs.insert(bot_id, config);
-            log::info!("Price commands config loaded for bot {bot_id}");
         }
         Ok(Self {
             bot_configs: Arc::new(bot_configs),
@@ -1170,7 +1169,7 @@ async fn get_chart(token: AccountId, quote: QuoteCurrency, bot: &BotData) -> (St
     let candles = match get_candles(&token, quote).await {
         Ok(candles) => candles,
         Err(err) => {
-            log::error!("Failed to get candles of {token}: {err:?}");
+            tracing::error!("Failed to get candles of {token}: {err:?}");
             return ("An error occurred".to_string(), Attachment::None);
         }
     };

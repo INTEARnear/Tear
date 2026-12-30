@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "trading-bot-module")]
 use solana_sdk::pubkey::Pubkey;
 #[cfg(feature = "trading-bot-module")]
-use solana_sdk::signature::Keypair as SolanaKeypair;
+use solana_sdk::signature::{Keypair as SolanaKeypair, Signer};
 use teloxide::{
     prelude::UserId,
     types::{ChatId, FileId},
@@ -1837,8 +1837,15 @@ impl BuyButtonAmount {
 }
 
 #[cfg(feature = "trading-bot-module")]
-#[derive(Debug)]
 pub struct SerializableKeypair(pub SolanaKeypair);
+
+// Not derived, as that has the private key
+#[cfg(feature = "trading-bot-module")]
+impl std::fmt::Debug for SerializableKeypair {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.pubkey())
+    }
+}
 
 #[cfg(feature = "trading-bot-module")]
 impl Deref for SerializableKeypair {

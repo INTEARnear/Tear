@@ -449,7 +449,7 @@ pub async fn get_memecooking_prelaunch_info(
         &MemeCokingRequest { meme_id },
     )
     .await
-    .inspect_err(|err| log::warn!("Failed to get meme {meme_id} from the contract: {err:?}"))
+    .inspect_err(|err| tracing::warn!("Failed to get meme {meme_id} from the contract: {err:?}"))
     {
         Ok(Some(result)) => Ok(result),
         _ => {
@@ -457,7 +457,7 @@ pub async fn get_memecooking_prelaunch_info(
             match get_cached_30s::<MemeCookingApiResponse>(&api_url).await {
                 Ok(api_response) => Ok(Some(api_response.meme.into())),
                 Err(err) => {
-                    log::warn!("Failed to get meme {meme_id} from the API: {err:?}");
+                    tracing::warn!("Failed to get meme {meme_id} from the API: {err:?}");
                     Ok(None)
                 }
             }

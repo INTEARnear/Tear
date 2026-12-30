@@ -51,7 +51,7 @@ pub async fn handle_button(
                         .delete_messages(target_chat_id, chunk.to_vec())
                         .await
                     {
-                        log::warn!("Failed to delete cached messages: {err}");
+                        tracing::warn!("Failed to delete cached messages: {err}");
                     }
                 }
             }

@@ -291,7 +291,7 @@ pub async fn get_message_rating(
 
     // AI moderation
     if message_text.starts_with('/') {
-        log::debug!(
+        tracing::debug!(
             "Skipping moderation becuse message is command: {}",
             message.id
         );
@@ -321,7 +321,7 @@ pub async fn get_message_rating(
     }) {
         Ok(message_text) => message_text,
         Err(err) => {
-            log::error!("Failed to parse message entities: {err:?}, message: {message:?}");
+            tracing::error!("Failed to parse message entities: {err:?}, message: {message:?}");
             return MessageRating::UnexpectedError;
         }
     };
@@ -375,7 +375,6 @@ Note that if something can be harmful, but is not explicitly mentioned in the ru
         + &additional_instructions;
 
     let model = config.model;
-    log::info!("Moderating with {model:?}");
     if let Ok(response) = model
         .get_ai_response::<ModerationResponse>(
             &prompt,
@@ -393,7 +392,7 @@ Note that if something can be harmful, but is not explicitly mentioned in the ru
             image_jpeg,
         }
     } else {
-        log::error!("Failed to get {model:?} moderation response, defaulting to GPT Luna");
+        tracing::error!("Failed to get {model:?} moderation response, defaulting to GPT Luna");
         let model = Model::GptLuna;
         if let Ok(response) = model
             .get_ai_response::<ModerationResponse>(
@@ -412,7 +411,7 @@ Note that if something can be harmful, but is not explicitly mentioned in the ru
                 image_jpeg,
             }
         } else {
-            log::warn!("GPT Luna failed to moderate message");
+            tracing::warn!("GPT Luna failed to moderate message");
             MessageRating::Ok {
                 judgement: ModerationJudgement::Good,
                 reasoning: "Error: failed to create a moderation thread, this should never happen"

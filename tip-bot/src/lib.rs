@@ -53,7 +53,6 @@ impl TipBotModule {
             let bot_id = bot.id();
             let config = TipBotConfig::new(xeon.db(), bot_id).await?;
             bot_configs.insert(bot_id, config);
-            log::info!("TipBot config loaded for bot {bot_id}");
         }
         let parent_account_id: AccountId = std::env::var("TIPBOT_ACCOUNT_ID")
             .expect("TIPBOT_ACCOUNT_ID not set")
@@ -94,7 +93,7 @@ impl TipBotModule {
         {
             Ok(account_view) => account_view.amount,
             Err(e) => {
-                log::error!("Failed to fetch treasury wallet balance: {:?}", e);
+                tracing::error!("Failed to fetch treasury wallet balance: {:?}", e);
                 return Err("Failed to check treasury wallet balance".to_string());
             }
         };
@@ -123,7 +122,7 @@ impl TipBotModule {
             {
                 Ok(account_view) => account_view.amount,
                 Err(e) => {
-                    log::error!("Failed to fetch tip wallet balance: {:?}", e);
+                    tracing::error!("Failed to fetch tip wallet balance: {:?}", e);
                     return Err("Failed to check tip wallet balance".to_string());
                 }
             };
@@ -151,7 +150,7 @@ impl TipBotModule {
         {
             Ok(balance) => balance,
             Err(e) => {
-                log::error!("Failed to fetch treasury token balance: {:?}", e);
+                tracing::error!("Failed to fetch treasury token balance: {:?}", e);
                 return Err("Failed to check treasury token balance".to_string());
             }
         };
@@ -186,6 +185,11 @@ impl TipBotModule {
                 .await?;
 
             if tx_result.is_failure() {
+                tracing::error!(
+                    tx = %tx_result.transaction_hash(),
+                    "Failed to pay for storage of {token_contract} for {recipient_account}: {:?}",
+                    tx_result.result()
+                );
                 return Ok(false);
             }
         }
@@ -214,6 +218,12 @@ impl TipBotModule {
         };
 
         tx_result.result()?;
+        tracing::info!(
+            tx = %tx_result.transaction_hash(),
+            account = %treasury_wallet,
+            "Sent {} to {recipient_account}",
+            format_tokens(amount, token_contract, None).await
+        );
         Ok(())
     }
 }
@@ -399,6 +409,7 @@ impl XeonBotModule for TipBotModule {
                         if let Err(err_msg) =
                             self.check_treasury_near_balance(tip_treasury_wallet).await
                         {
+                            tracing::info!("Refused to tip: {err_msg}");
                             let buttons = Vec::<Vec<_>>::new();
                             let reply_markup = InlineKeyboardMarkup::new(buttons);
                             bot.send_text_message(
@@ -418,6 +429,7 @@ impl XeonBotModule for TipBotModule {
                             )
                             .await
                         {
+                            tracing::info!("Refused to tip {}: {err_msg}", metadata.symbol);
                             let message =
                                 format!("{} for {}", err_msg, markdown::escape(&metadata.symbol));
                             let buttons = Vec::<Vec<_>>::new();
@@ -500,7 +512,10 @@ impl XeonBotModule for TipBotModule {
                                     .await?;
                             }
                             Err(e) => {
-                                log::warn!("Token transfer failed: {e:?}");
+                                tracing::error!(
+                                    "Failed to tip {} to {recipient_account_id}: {e:?}",
+                                    format_tokens(amount_balance, &token_contract, None).await
+                                );
                                 let message = format!(
                                     "Failed to send {} to `{}`: {}",
                                     markdown::escape(
@@ -536,6 +551,11 @@ impl XeonBotModule for TipBotModule {
                             .unclaimed_tips
                             .insert_or_update(user_in_chat, unclaimed_tips)
                             .await?;
+                        tracing::info!(
+                            "Saved a tip of {} for {}, who has no connected account",
+                            format_tokens(amount_balance, &token_contract, None).await,
+                            reply_to_user.id
+                        );
 
                         let message = format!(
                             "[{}](tg://user?id={}), you received {}, reply to this message with your \\.near or \\.tg address to connect and claim",
@@ -636,6 +656,7 @@ impl XeonBotModule for TipBotModule {
                     bot_config.unclaimed_tips.remove(&user_in_chat).await
                 {
                     if !unclaimed_tips.is_empty() {
+                        tracing::info!("Claiming tips to {account_id}: {unclaimed_tips:?}");
                         success_message.push_str("\n\n🎁 Claiming pending tips\\.\\.\\.");
                         bot.bot()
                             .edit_message_text(chat_id, msg.id, success_message.clone())
@@ -649,6 +670,9 @@ impl XeonBotModule for TipBotModule {
                         if let Err(err_msg) =
                             self.check_treasury_near_balance(tip_treasury_wallet).await
                         {
+                            tracing::error!(
+                                "Failed to claim tips to {account_id}, they aren't saved anymore: {err_msg}"
+                            );
                             success_message.push_str(&format!("\n\n⚠️ {}", err_msg));
                             bot.bot()
                                 .edit_message_text(chat_id, msg.id, success_message)
@@ -657,7 +681,7 @@ impl XeonBotModule for TipBotModule {
                         }
 
                         for (token_contract, amount_balance) in unclaimed_tips.iter() {
-                            if let Err(_) = self
+                            if let Err(err_msg) = self
                                 .check_treasury_token_balance(
                                     tip_treasury_wallet,
                                     token_contract,
@@ -665,6 +689,10 @@ impl XeonBotModule for TipBotModule {
                                 )
                                 .await
                             {
+                                tracing::error!(
+                                    "Failed to claim a tip of {} to {account_id}, it isn't saved anymore: {err_msg}",
+                                    format_tokens(amount_balance.0, token_contract, None).await
+                                );
                                 failed_tokens.push(
                                     format_tokens(
                                         amount_balance.0,
@@ -684,6 +712,10 @@ impl XeonBotModule for TipBotModule {
                                 )
                                 .await
                             {
+                                tracing::error!(
+                                    "Failed to claim a tip of {} to {account_id}, it isn't saved anymore",
+                                    format_tokens(amount_balance.0, token_contract, None).await
+                                );
                                 failed_tokens.push(
                                     format_tokens(
                                         amount_balance.0,
@@ -718,7 +750,11 @@ impl XeonBotModule for TipBotModule {
                                         )
                                     ));
                                 }
-                                _ => {
+                                Err(err) => {
+                                    tracing::error!(
+                                        "Failed to claim a tip of {} to {account_id}, it isn't saved anymore: {err:?}",
+                                        format_tokens(amount_balance.0, token_contract, None).await
+                                    );
                                     failed_tokens.push(
                                         format_tokens(
                                             amount_balance.0,
@@ -1177,7 +1213,7 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                         }
                     }
                     Err(err) => {
-                        log::error!("Failed to create wallet: {err:?}");
+                        tracing::error!("Failed to create wallet: {err:?}");
                         let message =
                             "Failed to create wallet, please try with a different name".to_string();
                         let buttons = vec![vec![InlineKeyboardButton::callback(
@@ -1532,7 +1568,7 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                         context.edit_or_send(message, reply_markup).await?;
                     }
                 } else {
-                    log::error!("No wallet configured for this group");
+                    tracing::error!("No wallet configured for this group");
                     return Err(anyhow::anyhow!("No wallet configured for this group"));
                 }
             }

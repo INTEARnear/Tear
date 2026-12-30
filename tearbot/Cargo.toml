@@ -12,6 +12,9 @@ new-liquidity-pools = { path = "../xeon-private-modules/new-liquidity-pools", op
 nft-buybot = { path = "../xeon-private-modules/nft-buybot", optional = true }
 price-alerts = { path = "../xeon-private-modules/price-alerts", optional = true }
 new-tokens = { path = "../xeon-private-modules/new-tokens", optional = true }
+tracing = { workspace = true }
+tracing-journald = { workspace = true }
+tracing-subscriber = { workspace = true }
 utilities = { path = "../utilities", optional = true }
 ai-moderator = { path = "../ai-moderator", optional = true }
 price-commands = { path = "../price-commands", optional = true }
@@ -27,8 +30,6 @@ tokio = { workspace = true, features = [
     "macros",
     "rt-multi-thread",
 ] }
-log = { workspace = true }
-simple_logger = { workspace = true }
 reqwest = { workspace = true }
 itertools = { workspace = true }
 async-trait = { workspace = true }
@@ -46,6 +47,7 @@ cached = { workspace = true }
 
 [features]
 tear = [
+    "ft-buybot-module",
     "utilities-module",
     "ai-moderator-module",
     "ai-moderator/near",

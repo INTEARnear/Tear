@@ -15,7 +15,6 @@ cached = { workspace = true, features = [
 chrono = { workspace = true }
 dashmap = { workspace = true }
 lazy_static = { workspace = true }
-log = { workspace = true }
 mongodb = { workspace = true }
 bson = { workspace = true, features = ["chrono-0_4"] }
 rand = { workspace = true }
@@ -33,6 +32,7 @@ near-primitives = { workspace = true }
 inindexer = { workspace = true, features = ["teardata"] }
 nft-indexer = { git = "https://github.com/INTEARnear/nft-indexer" }
 ft-indexer = { git = "https://github.com/INTEARnear/ft-indexer" }
+tracing = { workspace = true }
 trade-indexer = { git = "https://github.com/INTEARnear/trade-indexer" }
 new-token-indexer = { git = "https://github.com/INTEARnear/new-token-indexer" }
 log-indexer = { git = "https://github.com/INTEARnear/log-indexer" }
@@ -44,7 +44,7 @@ tokio-tungstenite = { version = "0.23.1", features = [
     "rustls-tls-native-roots",
 ] }
 serde_with = { workspace = true }
-bigdecimal = { workspace = true }
+bigdecimal = { workspace = true, features = ["serde"] }
 near-kit = { workspace = true }
 near-token = { workspace = true }
 near-gas = { workspace = true }

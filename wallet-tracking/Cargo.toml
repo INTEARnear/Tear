@@ -10,7 +10,7 @@ async-trait = { workspace = true }
 dashmap = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 anyhow = { workspace = true }
-log = { workspace = true }
 tokio = { workspace = true }
 itertools = { workspace = true }
 regex = { workspace = true }
+tracing = { workspace = true }

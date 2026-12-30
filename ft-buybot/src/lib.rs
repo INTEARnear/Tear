@@ -10,6 +10,7 @@ use tearbot_common::bot_commands::{
 };
 use tearbot_common::indexer_events::{IndexerEvent, IndexerEventHandler};
 use tearbot_common::near_utils::{FtBalance, dec_format};
+use tearbot_common::teloxide::RequestError;
 use tearbot_common::teloxide::utils::markdown;
 use tearbot_common::tgbot::{
     Attachment, BotData, BotType, MustAnswerCallbackQuery, NotificationDestination,
@@ -25,6 +26,7 @@ use tearbot_common::utils::intear_api::{BalanceSource, get_user_balances};
 use tearbot_common::utils::nep297_events::MemeCookingEventKind;
 use tearbot_common::utils::requests::get_cached_1h;
 use tearbot_common::utils::rpc::{view_at, view_cached_1h};
+use tearbot_common::utils::spawn_in_span;
 use tearbot_common::utils::store::PersistentCachedStore;
 use tearbot_common::utils::tokens::{
     FungibleTokenMetadata, MEME_COOKING_CONTRACT_ID, NEAR_DECIMALS, StringifiedBalance,
@@ -179,7 +181,6 @@ impl FtBuybotModule {
             let bot_id = bot.id();
             let config = FtBuybotConfig::new(xeon.db(), bot_id).await?;
             bot_configs.insert(bot_id, config);
-            log::info!("FT Buybot config loaded for bot {bot_id}");
         }
         Ok(Self {
             xeon,
@@ -217,7 +218,6 @@ impl FtBuybotModule {
                     .flatten()
                     .copied()
                     .collect::<Vec<_>>();
-                log::info!("Referrer: {:?}", event.referrer);
                 for chat_id in possible_chats {
                     if let Some(subscriber) = bot_config.subscribers.get(&chat_id).await {
                         if !subscriber.enabled {
@@ -255,7 +255,7 @@ impl FtBuybotModule {
                             let trader = trader.clone();
                             let tokens = event.balance_changes.keys().cloned().collect::<Vec<_>>();
                             let referrer = event.referrer.clone();
-                            tokio::spawn(async move {
+                            spawn_in_span(async move {
                                 let res: Result<(), anyhow::Error> = async {
                                     let Some(bot) = xeon.bot(&bot_id) else {
                                         return Ok(());
@@ -476,8 +476,11 @@ impl FtBuybotModule {
                                     Ok(())
                                 }
                                 .await;
-                                if let Err(e) = res {
-                                    log::warn!(
+                                // Failures to send it are already logged
+                                if let Err(e) = res
+                                    && !e.is::<RequestError>()
+                                {
+                                    tracing::warn!(
                                         "Failed to process FT swap notification: {token_id} {e:?}"
                                     );
                                 }
@@ -604,7 +607,7 @@ impl FtBuybotModule {
                         } else {
                             format!("\\-{amount_other_formatted}")
                         };
-                        tokio::spawn(async move {
+                        spawn_in_span(async move {
                             let res: Result<(), anyhow::Error> = async {
                                 let Some(bot) = xeon.bot(&bot_id) else {
                                     return Ok(());
@@ -713,8 +716,11 @@ impl FtBuybotModule {
                                 Ok(())
                             }
                             .await;
-                            if let Err(e) = res {
-                                log::warn!(
+                            // Failures to send it are already logged
+                            if let Err(e) = res
+                                && !e.is::<RequestError>()
+                            {
+                                tracing::warn!(
                                     "Failed to process LP trade notification: {token_main} {token_other} {e:?}"
                                 );
                             }
@@ -779,7 +785,7 @@ impl FtBuybotModule {
                         let xeon = Arc::clone(&self.xeon);
                         let token = token.clone();
                         let trader = trader.clone();
-                        tokio::spawn(async move {
+                        spawn_in_span(async move {
                             let res: Result<(), anyhow::Error> = async {
                                 let Some(bot) = xeon.bot(&bot_id) else {
                                     return Ok(());
@@ -884,8 +890,11 @@ impl FtBuybotModule {
                                 Ok(())
                             }
                             .await;
-                            if let Err(e) = res {
-                                log::warn!(
+                            // Failures to send it are already logged
+                            if let Err(e) = res
+                                && !e.is::<RequestError>()
+                            {
+                                tracing::warn!(
                                     "Failed to process meme.cooking trade notification: {meme_id} {e:?}"
                                 );
                             }
@@ -1188,7 +1197,7 @@ impl FtBuybotComponent {
                             let fdv = total_staked_usd * 2.0;
                             fdv / (total_supply as f64 / 10f64.powi(meta.decimals.get() as i32))
                         } else {
-                            log::warn!("Failed to get meme info for #{meme_id}");
+                            tracing::warn!("Failed to get meme info for #{meme_id}");
                             return "💵 *Price:* Error".to_string();
                         }
                     }
@@ -2293,7 +2302,7 @@ impl XeonBotModule for FtBuybotModule {
                             emojis.push(format!("![{emoji_text}](tg://emoji?id={emoji_id})"));
                             cursor_bytes += length;
                         } else {
-                            log::warn!("Failed to get emoji text from '{text}' at {cursor_bytes} with length {length}. Entities: {:?}", message.entities()                  );
+                            tracing::warn!("Failed to get emoji text from '{text}' at {cursor_bytes} with length {length}. Entities: {:?}", message.entities()                  );
                             break;
                         }
                     } else if let Some(text) = text.get(cursor_bytes..) {
@@ -2305,11 +2314,11 @@ impl XeonBotModule for FtBuybotModule {
                             emojis.push(emoji.to_string());
                             cursor_bytes += emoji.len_utf8();
                         } else {
-                            log::warn!("Failed to get next char from '{text}' at {cursor_bytes}");
+                            tracing::warn!("Failed to get next char from '{text}' at {cursor_bytes}");
                             break;
                         }
                     } else {
-                        log::warn!(
+                        tracing::warn!(
                             "Failed to get text from '{text}' at {cursor_bytes}: String ended?"
                         );
                         break;
@@ -5016,7 +5025,7 @@ One link per line, you can have any amount of links\\.
                                         {
                                             info.total_supply
                                         } else {
-                                            log::error!("No token info found for {token_id}");
+                                            tracing::error!("No token info found for {token_id}");
                                             return Ok(());
                                         }
                                     }
@@ -5026,7 +5035,9 @@ One link per line, you can have any amount of links\\.
                                         {
                                             info.total_supply
                                         } else {
-                                            log::error!("No meme cooking info found for {meme_id}");
+                                            tracing::error!(
+                                                "No meme cooking info found for {meme_id}"
+                                            );
                                             return Ok(());
                                         }
                                     }
@@ -6841,7 +6852,7 @@ impl FtBuybotModule {
                 .await?;
             Ok(())
         } else {
-            log::warn!("Couldn't get metadata for {token:?}");
+            tracing::warn!("Couldn't get metadata for {token:?}");
             Ok(())
         }
     }

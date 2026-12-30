@@ -20,14 +20,14 @@ pub async fn check_and_delete_join_leave_message(
         message.kind,
         MessageKind::NewChatMembers(_) | MessageKind::LeftChatMember(_)
     ) {
-        log::debug!(
+        tracing::debug!(
             "Deleting join/leave message {} in chat {}",
             message.id,
             chat_id
         );
 
         if let Err(err) = bot.bot().delete_message(chat_id, message.id).await {
-            log::warn!("Failed to delete join/leave message: {err:?}");
+            tracing::warn!("Failed to delete join/leave message: {err:?}");
         }
 
         return true;

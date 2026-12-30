@@ -56,6 +56,7 @@ pub async fn send_transfer(
         .await
         .map_err(|err| TransferError::NotSent(err.into()))?;
     let hash = signed.get_hash();
+    tracing::info!(tx = %hash, "Sending a transaction from {} to {receiver_id}", sender.account_id());
 
     let mut errors = Vec::new();
     for endpoint in sender.near().rpc().endpoints() {

@@ -86,16 +86,15 @@ impl Model {
             }
         };
         let text = response
-            .inspect_err(|err| log::warn!("Failed to get a response from {self:?}: {err:?}"))?;
+            .inspect_err(|err| tracing::warn!("Failed to get a response from {self:?}: {err:?}"))?;
         match serde_json::from_str::<T>(&text) {
             Ok(result) => {
-                log::info!(
-                    "{self:?} response for:\n\nMessage:{message}\n\nPrompt: {prompt}\n\nResponse: {result:?}\n\n"
-                );
+                tracing::info!("{self:?}: {result:?} for the message: {message}");
+                tracing::debug!("Prompt: {prompt}");
                 Ok(result)
             }
             Err(err) => {
-                log::warn!("Failed to parse {self:?} response: {err:?}\n\nResponse: {text}");
+                tracing::warn!("Failed to parse {self:?} response: {err:?}\n\nResponse: {text}");
                 Err(anyhow::anyhow!(
                     "Failed to parse {self:?} response: {err:?}"
                 ))

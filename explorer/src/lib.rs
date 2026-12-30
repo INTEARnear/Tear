@@ -700,7 +700,7 @@ Tx: {tx_links}
                 if let Some(username) = &me.username {
                     username.clone()
                 } else {
-                    log::warn!("Bot has no username");
+                    tracing::warn!("Bot has no username");
                     return vec![];
                 }
             } else {
@@ -790,7 +790,7 @@ CA: `{ca}`
                 join_all(transactions.iter().map(|tx| self.format_tx(bot, tx))).await
             }
             Err(err) => {
-                log::warn!("Failed to get transactions {tx_hashes:?}: {err:?}");
+                tracing::warn!("Failed to get transactions {tx_hashes:?}: {err:?}");
                 vec![]
             }
         }
@@ -1329,7 +1329,7 @@ async fn get_all_fts_owned(account_id: &AccountId) -> Vec<(AccountId, u128)> {
             .map(|ft| (ft.contract_id, ft.balance.parse().unwrap_or_default()))
             .collect(),
         Err(e) => {
-            log::warn!("Failed to get FTs owned by {account_id}: {e:?}");
+            tracing::warn!("Failed to get FTs owned by {account_id}: {e:?}");
             Vec::new()
         }
     }

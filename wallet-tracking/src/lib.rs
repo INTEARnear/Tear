@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use itertools::Itertools;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
+use tearbot_common::utils::spawn_in_span;
 use tearbot_common::{
     bot_commands::TgCommand,
     intear_events::events::{
@@ -61,7 +62,6 @@ impl WalletTrackingModule {
             let bot_id = bot.id();
             let config = WalletTrackingBotConfig::new(xeon.db(), bot_id).await?;
             bot_configs.insert(bot_id, config);
-            log::info!("Wallet tracking config loaded for bot {bot_id}");
         }
         Ok(Self {
             bot_configs: Arc::new(bot_configs),
@@ -95,7 +95,7 @@ impl WalletTrackingModule {
                     let new_owner = subscriber.format_account_markdown(&event.new_owner_id);
                     let token_id = event.token_id.clone();
                     let amount = event.amount;
-                    tokio::spawn(async move {
+                    spawn_in_span(async move {
                         let Some(bot) = xeon.bot(&bot_id) else {
                             return;
                         };
@@ -126,11 +126,7 @@ Tx: {tx_links}
                             Vec::new()
                         };
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
-                        if let Err(err) =
-                            bot.send_text_message(chat_id, message, reply_markup).await
-                        {
-                            log::warn!("Failed to send wallet tracking ft transfer alert: {err:?}");
-                        }
+                        let _ = bot.send_text_message(chat_id, message, reply_markup).await;
                     });
                 }
             }
@@ -166,7 +162,7 @@ Tx: {tx_links}
                     let token_ids = event.token_ids.clone();
                     let token_prices = event.token_prices_near.clone();
 
-                    tokio::spawn(async move {
+                    spawn_in_span(async move {
                         let Some(bot) = xeon.bot(&bot_id) else {
                             return;
                         };
@@ -217,13 +213,7 @@ Tx: {tx_links} \\| [Token](https://nearblocks.io/nft-token/{contract_id}/{token_
                                 Vec::new()
                             };
                             let reply_markup = InlineKeyboardMarkup::new(buttons);
-                            if let Err(err) =
-                                bot.send_text_message(chat_id, message, reply_markup).await
-                            {
-                                log::warn!(
-                                    "Failed to send wallet tracking nft transfer alert: {err:?}"
-                                );
-                            }
+                            let _ = bot.send_text_message(chat_id, message, reply_markup).await;
                         }
                     });
                 }
@@ -252,7 +242,7 @@ Tx: {tx_links} \\| [Token](https://nearblocks.io/nft-token/{contract_id}/{token_
                     let trader = subscriber.format_account_markdown(&event.trader);
                     let balance_changes = event.balance_changes.clone();
 
-                    tokio::spawn(async move {
+                    spawn_in_span(async move {
                         let Some(bot) = xeon.bot(&bot_id) else {
                             return;
                         };
@@ -300,11 +290,7 @@ Tx: {tx_links}
                             Vec::new()
                         };
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
-                        if let Err(err) =
-                            bot.send_text_message(chat_id, message, reply_markup).await
-                        {
-                            log::warn!("Failed to send wallet tracking swap alert: {err:?}");
-                        }
+                        let _ = bot.send_text_message(chat_id, message, reply_markup).await;
                     });
                 }
             }
@@ -332,7 +318,7 @@ Tx: {tx_links}
                     let signer = subscriber.format_account_markdown(&event.signer_id);
                     let receiver = subscriber.format_account_markdown(&event.receiver_id);
 
-                    tokio::spawn(async move {
+                    spawn_in_span(async move {
                         let Some(bot) = xeon.bot(&bot_id) else {
                             return;
                         };
@@ -363,11 +349,7 @@ Tx: {tx_links}
                             Vec::new()
                         };
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
-                        if let Err(err) =
-                            bot.send_text_message(chat_id, message, reply_markup).await
-                        {
-                            log::warn!("Failed to send wallet tracking transaction alert: {err:?}");
-                        }
+                        let _ = bot.send_text_message(chat_id, message, reply_markup).await;
                     });
                 }
             }
@@ -408,7 +390,7 @@ Tx: {tx_links}
                     let action = staking_event.action.clone();
                     let amount = staking_event.amount;
 
-                    tokio::spawn(async move {
+                    spawn_in_span(async move {
                         let Some(bot) = xeon.bot(&bot_id) else {
                             return;
                         };
@@ -448,11 +430,7 @@ Tx: {tx_links}
                             Vec::new()
                         };
                         let reply_markup = InlineKeyboardMarkup::new(buttons);
-                        if let Err(err) =
-                            bot.send_text_message(chat_id, message, reply_markup).await
-                        {
-                            log::warn!("Failed to send wallet tracking staking alert: {err:?}");
-                        }
+                        let _ = bot.send_text_message(chat_id, message, reply_markup).await;
                     });
                 }
             }

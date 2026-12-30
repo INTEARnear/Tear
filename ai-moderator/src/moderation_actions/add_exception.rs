@@ -3,6 +3,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 use std::collections::HashMap;
 use tearbot_common::utils::ai::Model;
+use tearbot_common::utils::spawn_in_span;
 use tearbot_common::{
     bot_commands::TgCommand,
     teloxide::{
@@ -62,7 +63,7 @@ pub async fn handle_button(
     let chat_id = ctx.chat_id();
     let message_id = ctx.message_id();
     let xeon = Arc::clone(xeon);
-    tokio::spawn(async move {
+    spawn_in_span(async move {
         let bot = xeon.bot(&bot_id).unwrap();
         let mut ctx = TgCallbackContext::new(&bot, user_id, chat_id, message_id, DONT_CARE);
         let prompt = r#"Your job is to help AI Moderator refine its prompt. The AI Moderator has a prompt that helps it define what should or should not be banned. But if a user was flagged by mistake, you will come to help. Given the old prompt, message, and reasoning of the AI Moderator, craft from one to four ways to improve the prompt, with a short description (up to 20 characters) to present to the user. The description should be very simple, for example, "Allow <domain>" (if the reason is a link), or "Allow all links", or "Allow links to *.website.tld", "Allow @mentions", "Allow price talk", "Allow self promotion", "Allow /<command>", etc. They should come sorted from 1st - the most narrow one to the most wide restriction lift.
@@ -99,7 +100,7 @@ The AI Moderator can't flag for review, update its model, or do anything other t
             .await
         {
             Ok(response) => {
-                log::info!("Response for prompt edition: {response:?}");
+                tracing::info!("Response for prompt edition: {response:?}");
                 let mut buttons = Vec::new();
                 for option in response.options.iter() {
                     buttons.push(vec![InlineKeyboardButton::callback(
@@ -140,11 +141,11 @@ The AI Moderator can't flag for review, update its model, or do anything other t
                 );
                 let reply_markup = InlineKeyboardMarkup::new(buttons);
                 if let Err(err) = ctx.edit_or_send(message, reply_markup).await {
-                    log::error!("Failed to send prompt edition message: {err:?}");
+                    tracing::error!("Failed to send prompt edition message: {err:?}");
                 }
             }
             Err(err) => {
-                log::error!("Failed to run prompt edition: {err:?}");
+                tracing::error!("Failed to run prompt edition: {err:?}");
             }
         }
     });

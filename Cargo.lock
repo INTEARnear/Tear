@@ -113,11 +113,11 @@ dependencies = [
  "chrono",
  "dashmap 6.2.1",
  "lazy_static",
- "log",
  "serde",
  "serde_json",
  "tearbot-common",
  "tokio",
+ "tracing",
  "unicode-security",
 ]
 
@@ -2134,12 +2134,12 @@ dependencies = [
  "chrono",
  "futures-util",
  "itertools 0.14.0",
- "log",
  "near-jsonrpc-primitives",
  "rand 0.8.8",
  "serde",
  "serde_json",
  "tearbot-common",
+ "tracing",
 ]
 
 [[package]]
@@ -2354,12 +2354,12 @@ dependencies = [
  "dashmap 6.2.1",
  "futures-util",
  "itertools 0.14.0",
- "log",
  "reqwest 0.11.27",
  "serde",
  "serde_json",
  "tearbot-common",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -3918,6 +3918,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "matchers"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9"
+dependencies = [
+ "regex-automata",
+]
+
+[[package]]
 name = "matchit"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4700,10 +4709,10 @@ dependencies = [
  "async-trait",
  "dashmap 6.2.1",
  "itertools 0.14.0",
- "log",
  "serde",
  "tearbot-common",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4736,12 +4745,12 @@ dependencies = [
  "async-trait",
  "dashmap 6.2.1",
  "itertools 0.14.0",
- "log",
  "reqwest 0.11.27",
  "serde",
  "serde_json",
  "tearbot-common",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4758,12 +4767,12 @@ dependencies = [
  "async-trait",
  "dashmap 6.2.1",
  "itertools 0.14.0",
- "log",
  "reqwest 0.11.27",
  "serde",
  "serde_json",
  "tearbot-common",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4842,6 +4851,15 @@ name = "noop_proc_macro"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
+
+[[package]]
+name = "nu-ansi-term"
+version = "0.50.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
+dependencies = [
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "num"
@@ -5409,10 +5427,10 @@ dependencies = [
  "async-trait",
  "dashmap 6.2.1",
  "itertools 0.14.0",
- "log",
  "serde",
  "tearbot-common",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -5426,9 +5444,9 @@ dependencies = [
  "chrono",
  "imageproc",
  "itertools 0.14.0",
- "log",
  "serde",
  "tearbot-common",
+ "tracing",
 ]
 
 [[package]]
@@ -6889,6 +6907,15 @@ dependencies = [
  "digest 0.11.3",
  "keccak 0.2.4",
  "sponge-cursor",
+]
+
+[[package]]
+name = "sharded-slab"
+version = "0.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6"
+dependencies = [
+ "lazy_static",
 ]
 
 [[package]]
@@ -9668,7 +9695,6 @@ dependencies = [
  "ft-buybot",
  "futures-util",
  "itertools 0.14.0",
- "log",
  "near-crypto",
  "near-jsonrpc-primitives",
  "new-liquidity-pools",
@@ -9682,10 +9708,12 @@ dependencies = [
  "rustls 0.23.49",
  "serde",
  "serde_json",
- "simple_logger",
  "tearbot-common",
  "tip-bot",
  "tokio",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
  "trading-bot",
  "utilities",
  "wallet-tracking",
@@ -9708,7 +9736,6 @@ dependencies = [
  "inindexer",
  "intear-events",
  "lazy_static",
- "log",
  "log-indexer",
  "mongodb",
  "near-gas",
@@ -9728,6 +9755,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tokio-tungstenite 0.23.1",
+ "tracing",
  "trade-indexer",
  "tx-indexer",
 ]
@@ -9854,6 +9882,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "thread_local"
+version = "1.1.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ad99c4c6d32803332c548b1af0540b357b3f5fc0be8f6c6bfe8b2e6ae784070"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "tiff"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9931,13 +9968,13 @@ dependencies = [
  "anyhow",
  "async-trait",
  "bigdecimal",
- "log",
  "near-gas",
  "near-kit",
  "near-token",
  "serde",
  "tearbot-common",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -10197,6 +10234,49 @@ name = "tracing-core"
 version = "0.1.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+dependencies = [
+ "valuable",
+]
+
+[[package]]
+name = "tracing-journald"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d3a81ed245bfb62592b1e2bc153e77656d94ee6a0497683a65a12ccaf2438d0"
+dependencies = [
+ "libc",
+ "tracing-core",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "tracing-log"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee855f1f400bd0e5c02d150ae5de3840039a3f54b025156404e34c23c03f47c3"
+dependencies = [
+ "log",
+ "once_cell",
+ "tracing-core",
+]
+
+[[package]]
+name = "tracing-subscriber"
+version = "0.3.24"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9e98ad6ef3fc67ef03a0d0907ced80cb96de58862a9bcca4cb7b97405178c213"
+dependencies = [
+ "matchers",
+ "nu-ansi-term",
+ "once_cell",
+ "regex-automata",
+ "sharded-slab",
+ "smallvec",
+ "thread_local",
+ "tracing",
+ "tracing-core",
+ "tracing-log",
+]
 
 [[package]]
 name = "trade-indexer"
@@ -10236,7 +10316,6 @@ dependencies = [
  "imageproc",
  "itertools 0.14.0",
  "lazy_static",
- "log",
  "mpl-token-metadata",
  "nanoid",
  "near-crypto",
@@ -10260,6 +10339,7 @@ dependencies = [
  "spl-token",
  "tearbot-common",
  "tokio",
+ "tracing",
  "webp",
 ]
 
@@ -10525,10 +10605,10 @@ dependencies = [
  "async-trait",
  "futures-util",
  "itertools 0.14.0",
- "log",
  "serde",
  "serde_json",
  "tearbot-common",
+ "tracing",
 ]
 
 [[package]]
@@ -10553,6 +10633,12 @@ dependencies = [
  "num-traits",
  "wasm-bindgen",
 ]
+
+[[package]]
+name = "valuable"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vcpkg"
@@ -10580,11 +10666,11 @@ dependencies = [
  "async-trait",
  "dashmap 6.2.1",
  "itertools 0.14.0",
- "log",
  "regex",
  "serde",
  "tearbot-common",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

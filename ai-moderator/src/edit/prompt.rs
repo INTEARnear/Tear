@@ -4,6 +4,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use tearbot_common::tgbot::Attachment;
 use tearbot_common::utils::ai::Model;
+use tearbot_common::utils::spawn_in_span;
 use tearbot_common::{
     bot_commands::{MessageCommand, TgCommand},
     teloxide::{
@@ -178,7 +179,7 @@ pub async fn handle_edit_prompt_input(
     let bot_configs = Arc::clone(bot_configs);
     let bot_id = bot.id();
     let xeon = Arc::clone(xeon);
-    tokio::spawn(async move {
+    spawn_in_span(async move {
         let bot = xeon.bot(&bot_id).unwrap();
         let result: Result<(), anyhow::Error> = async {
             let chat_config = if let Some(bot_config) =
@@ -214,7 +215,7 @@ pub async fn handle_edit_prompt_input(
                 .await
             {
                 Ok(response) => {
-                log::info!("Response for prompt editor: {response:?}");
+                tracing::info!("Response for prompt editor: {response:?}");
                 let buttons = vec![
                     vec![InlineKeyboardButton::callback(
                         "✅ Yes",
@@ -257,7 +258,7 @@ pub async fn handle_edit_prompt_input(
             Ok(())
         }.await;
         if let Err(err) = result {
-            log::warn!("Failed to edit prompt: {err:?}");
+            tracing::warn!("Failed to edit prompt: {err:?}");
             let message = "Something went wrong while generating a new prompt\\. Please try again, use 'Enter New Prompt' instead, or ask for support in @intearchat".to_string();
             let buttons = vec![
                 vec![
@@ -291,7 +292,7 @@ pub async fn handle_edit_prompt_input(
                 .reply_markup(reply_markup)
                 .await
             {
-                log::warn!("Failed to send error message: {err:?}");
+                tracing::warn!("Failed to send error message: {err:?}");
             }
         }
     });
