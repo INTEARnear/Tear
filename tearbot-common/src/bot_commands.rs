@@ -1519,6 +1519,7 @@ impl Exchange {
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Hash, Clone, PartialOrd, Ord)]
 pub enum CollectionId {
     Contract(AccountId),
+    /// Not supported anymore
     Paras(String),
 }
 

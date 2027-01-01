@@ -24,7 +24,6 @@ use tearbot_common::utils::cosmetics::{CosmeticsPlace, get_referrer_emoji, get_u
 use tearbot_common::utils::explorers::{format_account_explorer_links, format_tx_explorer_links};
 use tearbot_common::utils::intear_api::{BalanceSource, get_user_balances};
 use tearbot_common::utils::nep297_events::MemeCookingEventKind;
-use tearbot_common::utils::requests::get_cached_1h;
 use tearbot_common::utils::rpc::{view_at, view_cached_1h};
 use tearbot_common::utils::spawn_in_span;
 use tearbot_common::utils::store::PersistentCachedStore;
@@ -6743,7 +6742,7 @@ impl FtBuybotModule {
             let token_name = markdown::escape(&meta.name);
             let default_buy_buttons = match &token {
                 Token::TokenId(token) => {
-                    let mut default_buy_buttons = vec![
+                    vec![
                         vec![(
                             "💚 Buy in Bot".to_owned(),
                             format!(
@@ -6766,16 +6765,13 @@ impl FtBuybotModule {
                                 .parse::<Url>()
                                 .unwrap(),
                         )],
-                    ];
-                    if let Ok(response) = get_cached_1h::<DexscreenerApiResponse>(&format!(
-                        "https://api.dexscreener.com/latest/dex/tokens/{token}"
-                    ))
-                    .await
-                        && let Some(pair) = response.pairs.first()
-                    {
-                        default_buy_buttons.push(vec![("Chart".to_owned(), pair.url.clone())]);
-                    }
-                    default_buy_buttons
+                        vec![(
+                            "Chart".to_owned(),
+                            format!("https://chart.intear.tech/?token={token}")
+                                .parse::<Url>()
+                                .unwrap(),
+                        )],
+                    ]
                 }
                 Token::MemeCooking(_meme_id) => Vec::new(),
             };
@@ -6856,16 +6852,6 @@ impl FtBuybotModule {
             Ok(())
         }
     }
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct DexscreenerApiResponse {
-    pairs: Vec<DexscreenerPair>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct DexscreenerPair {
-    url: Url,
 }
 
 async fn get_token_metadata(token: &Token) -> Result<FungibleTokenMetadata, anyhow::Error> {
