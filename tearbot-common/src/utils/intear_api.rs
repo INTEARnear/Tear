@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::requests::get_reqwest_client;
+use super::response_time::SendMeasured;
 use super::tokens::WRAP_NEAR;
 use crate::near_utils::{FtBalance, dec_format};
 use crate::xeon::{TokenInfo, parse_token_info};
@@ -89,7 +90,7 @@ pub async fn get_user_balances(
             "token_fields": TokenInfo::FIELDS,
         }))
         .timeout(Duration::from_secs(10))
-        .send()
+        .send_measured()
         .await?
         .error_for_status()?
         .json()

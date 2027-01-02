@@ -1,9 +1,11 @@
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::{LazyLock, Mutex};
+use std::time::Duration;
 
 use teloxide::RequestError;
 use teloxide::net::{FinishedRequest, ON_FINISHED_REQUEST};
+
+use crate::utils::response_time;
 
 #[derive(Default)]
 struct MethodStats {
@@ -16,17 +18,6 @@ struct MethodStats {
 
 static REQUESTS_BY_METHOD: LazyLock<Mutex<HashMap<&'static str, MethodStats>>> =
     LazyLock::new(Default::default);
-
-struct ExpectedAnswer {
-    update_received_at: Instant,
-    telegram: Duration,
-    teloxide: Duration,
-}
-
-tokio::task_local! {
-    /// `None` when it's already answered
-    static EXPECTED_ANSWER: Arc<Mutex<Option<ExpectedAnswer>>>;
-}
 
 pub fn start() {
     ON_FINISHED_REQUEST
@@ -57,25 +48,6 @@ pub fn start() {
     });
 }
 
-/// Logs how long it took from receiving an update to the first message that `handler` sends or edits
-pub async fn measure_answer(update_received_at: Instant, handler: impl Future<Output = ()>) {
-    let expected_answer = ExpectedAnswer {
-        update_received_at,
-        telegram: Duration::ZERO,
-        // Until now, it was passed from one task to another
-        teloxide: update_received_at.elapsed(),
-    };
-    EXPECTED_ANSWER
-        .scope(Arc::new(Mutex::new(Some(expected_answer))), handler)
-        .await;
-}
-
-/// For a part of a handler that runs as another task
-pub fn keep_expected_answer<F: Future>(task: F) -> impl Future<Output = F::Output> {
-    let expected_answer = EXPECTED_ANSWER.try_with(Arc::clone).unwrap_or_default();
-    EXPECTED_ANSWER.scope(expected_answer, task)
-}
-
 fn record_request(request: FinishedRequest<'_>) {
     // Waits until there's an update
     if request.method == "GetUpdates" {
@@ -97,29 +69,5 @@ fn record_request(request: FinishedRequest<'_>) {
         }
     }
 
-    // Most requests aren't sent because of a user
-    let _ = EXPECTED_ANSWER.try_with(|expected_answer| {
-        let mut expected_answer = expected_answer.lock().unwrap();
-        let Some(answer) = &mut *expected_answer else {
-            return;
-        };
-        answer.telegram += request.telegram;
-        answer.teloxide += teloxide;
-        if request.error.is_none() && is_answer(request.method) {
-            let answer_ms = answer.update_received_at.elapsed().as_millis() as u64;
-            tracing::info!(
-                answer_ms,
-                telegram_ms = answer.telegram.as_millis() as u64,
-                teloxide_ms = answer.teloxide.as_millis() as u64,
-                "Answered after {answer_ms} ms"
-            );
-            *expected_answer = None;
-        }
-    });
-}
-
-fn is_answer(method: &str) -> bool {
-    method.starts_with("Edit")
-        || method.starts_with("Send") && method != "SendChatAction"
-        || method == "AnswerInlineQuery"
+    response_time::record_telegram_request(&request);
 }

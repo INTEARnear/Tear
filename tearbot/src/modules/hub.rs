@@ -29,6 +29,7 @@ use tearbot_common::utils::{
     },
     format_date_time,
     requests::get_reqwest_client,
+    response_time::SendMeasured,
     rpc::account_exists,
 };
 use tearbot_common::{
@@ -124,7 +125,7 @@ impl XeonBotModule for HubModule {
                 let connected_accounts = Arc::clone(&connected_accounts_clone);
                 Box::pin(async move {
                     if let Some(connected_accounts) =
-                        tokio::spawn(async move { connected_accounts.get(&user_id).await })
+                        spawn_in_span(async move { connected_accounts.get(&user_id).await })
                             .await
                             .expect("Panicked while waiting for connected accounts")
                     {
@@ -2448,7 +2449,7 @@ Welcome to Int, an AI\\-powered bot for fun and moderation 🤖
                     connection_token(user_id, "", Utc::now() + TimeDelta::hours(1))
                 ),
             )
-            .send()
+            .send_measured()
             .await?
             .error_for_status()?;
         self.connected_accounts
@@ -2770,7 +2771,7 @@ async fn get_bridge_connection(user_id: UserId) -> Result<BridgeConnection, anyh
                 connection_token(user_id, "", Utc::now() + TimeDelta::hours(1))
             ),
         )
-        .send()
+        .send_measured()
         .await?
         .error_for_status()?
         .json()

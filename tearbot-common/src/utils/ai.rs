@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::utils::requests::get_reqwest_client;
+use crate::utils::response_time::SendMeasured;
 
 const TIMEOUT: Duration = Duration::from_secs(5 * 60);
 // Includes thinking
@@ -172,7 +173,7 @@ async fn get_openai_response(
             },
         }))
         .timeout(TIMEOUT)
-        .send()
+        .send_measured()
         .await?
         .text()
         .await?;
@@ -251,7 +252,7 @@ async fn get_anthropic_response(
             },
         }))
         .timeout(TIMEOUT)
-        .send()
+        .send_measured()
         .await?
         .text()
         .await?;

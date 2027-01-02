@@ -11,6 +11,7 @@ use tearbot_common::tgbot::Attachment;
 use tearbot_common::utils::apis::search_token;
 use tearbot_common::utils::intear_api::INTEAR_API_URL;
 use tearbot_common::utils::requests::get_reqwest_client;
+use tearbot_common::utils::response_time::SendMeasured;
 use tearbot_common::utils::tokens::{
     format_price, format_price_change, format_usd_amount, get_ft_metadata,
 };
@@ -990,7 +991,7 @@ async fn get_prices_at<const N: usize>(
         .join(",");
     let response = get_reqwest_client()
         .get(format!("{INTEAR_API_URL}/prices/at?at={queries}"))
-        .send()
+        .send_measured()
         .await?
         .error_for_status()?
         .json::<Response>()
@@ -1128,7 +1129,7 @@ async fn get_candles(
             "{INTEAR_API_URL}/candles?tokens={token}&resolution=15&count_back={CHART_CANDLES}&quote={quote}"
         ))
         .timeout(Duration::from_secs(30))
-        .send()
+        .send_measured()
         .await?
         .error_for_status()?
         .json::<Response>()

@@ -8,6 +8,7 @@ pub mod intear_api;
 pub mod markdownv2;
 pub mod nep297_events;
 pub mod requests;
+pub mod response_time;
 pub mod rpc;
 pub mod store;
 pub mod telegram_stats;
@@ -19,7 +20,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use near_kit::{
     Near, NearBuilder, SigningNear,
-    rpc::ReqwestTransport,
+    rpc::{BoxFuture, ReqwestTransport, RpcError, RpcTransport, TransportResponse},
     signer::{InMemorySigner, SecretKey},
     transaction::ExecutedOptimistic,
 };
@@ -27,6 +28,8 @@ use near_primitives::{hash::CryptoHash, types::AccountId};
 use serde::{Deserialize, Serialize};
 use teloxide::{prelude::UserId, types::ChatId, utils::markdown};
 use tracing::Instrument;
+
+use response_time::Part;
 
 pub const SLIME_USER_ID: UserId = if cfg!(debug_assertions) {
     UserId(5000853605)
@@ -145,13 +148,29 @@ pub struct UserInChat {
     pub user_id: UserId,
 }
 
+#[derive(Clone)]
+pub struct MeasuredTransport(ReqwestTransport);
+
+impl RpcTransport for MeasuredTransport {
+    fn post_json(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        body: Vec<u8>,
+    ) -> BoxFuture<'_, Result<TransportResponse, RpcError>> {
+        let name = response_time::rpc_step_name(&serde_json::from_slice(&body).unwrap_or_default());
+        let request = self.0.post_json(url, headers, body);
+        Box::pin(response_time::step(Part::Rpc, name, request))
+    }
+}
+
 lazy_static::lazy_static! {
-    pub static ref NEAR_RPC_TRANSPORT: ReqwestTransport = ReqwestTransport::with_client(
+    pub static ref NEAR_RPC_TRANSPORT: MeasuredTransport = MeasuredTransport(ReqwestTransport::with_client(
         near_kit::reqwest::Client::builder()
             .timeout(Duration::from_secs(15))
             .build()
             .unwrap(),
-    );
+    ));
     pub static ref NEAR_CLIENT: Near = {
         let mut rpc_urls = vec![
             "https://rpc.intea.rs".to_string(),
@@ -181,12 +200,12 @@ lazy_static::lazy_static! {
 }
 
 /// `tokio::spawn`, but what the task logs keeps the user, module and request of the current span, and
-/// the user's answer can come from the task
+/// it's a part of the measured response time
 pub fn spawn_in_span<F>(task: F) -> tokio::task::JoinHandle<F::Output>
 where
     F: Future<Output: Send> + Send + 'static,
 {
-    tokio::spawn(telegram_stats::keep_expected_answer(task.in_current_span()))
+    tokio::spawn(response_time::keep_measuring(task.in_current_span()))
 }
 
 /// Transactions sent with it wait until they're executed, not until that's final

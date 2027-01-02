@@ -16,6 +16,8 @@ use mongodb::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::utils::response_time::{Part, step};
+
 // TODO refactor this hell, it's not even properly synchronized
 
 // Why mongodb? Because the old bot used it and I was delusional enough to think that
@@ -107,12 +109,14 @@ where
             return Some(value.clone());
         }
         let key_bson = bson::to_bson(key).expect("Failed to serialize the key");
-        let value = self
-            .db
-            .find_one(bson::doc! { "key": key_bson })
-            .await
-            .expect("Failed to read from MongoDB")?
-            .value;
+        let value = step(
+            Part::Database,
+            "Database, read",
+            self.db.find_one(bson::doc! { "key": key_bson }),
+        )
+        .await
+        .expect("Failed to read from MongoDB")?
+        .value;
         self.cache.insert(key.clone(), value.clone());
         Some(value)
     }
@@ -121,13 +125,15 @@ where
         if self.cache.contains_key(&key) {
             return Ok(false);
         }
-        if let Err(err) = self
-            .db
-            .insert_one(CacheEntry {
+        if let Err(err) = step(
+            Part::Database,
+            "Database, write",
+            self.db.insert_one(CacheEntry {
                 key: key.clone(),
                 value: value.clone(),
-            })
-            .await
+            }),
+        )
+        .await
         {
             if let ErrorKind::Write(WriteFailure::WriteError(WriteError { code: 11000, .. })) =
                 &*err.kind
@@ -244,13 +250,17 @@ where
         self.cache.insert(key.clone(), value.clone());
         let key_bson = bson::to_bson(&key)?;
         let value_bson = bson::to_bson(&value)?;
-        self.db
-            .update_one(
-                bson::doc! { "key": key_bson },
-                bson::doc! { "$set": bson::doc! { "value": value_bson } },
-            )
-            .upsert(true)
-            .await?;
+        step(
+            Part::Database,
+            "Database, write",
+            self.db
+                .update_one(
+                    bson::doc! { "key": key_bson },
+                    bson::doc! { "$set": bson::doc! { "value": value_bson } },
+                )
+                .upsert(true),
+        )
+        .await?;
         Ok(())
     }
 
@@ -263,10 +273,12 @@ where
         );
         let guard = lock.lock().await;
         let key_bson = bson::to_bson(key)?;
-        let removed = self
-            .db
-            .find_one_and_delete(bson::doc! { "key": key_bson })
-            .await?;
+        let removed = step(
+            Part::Database,
+            "Database, write",
+            self.db.find_one_and_delete(bson::doc! { "key": key_bson }),
+        )
+        .await?;
         self.cache.remove(key);
         drop(guard);
         Ok(removed.map(|entry| entry.value))
@@ -276,7 +288,12 @@ where
         &'a self,
     ) -> Result<impl Iterator<Item = RefMulti<'a, K, V>>, anyhow::Error> {
         if !self.cached_all.load(Ordering::Relaxed) {
-            let mut cursor = self.db.find(bson::doc! {}).await?;
+            let mut cursor = step(
+                Part::Database,
+                "Database, read",
+                self.db.find(bson::doc! {}),
+            )
+            .await?;
             while let Some(result) = cursor.try_next().await? {
                 self.cache.insert(result.key.clone(), result.value.clone());
             }
@@ -292,11 +309,13 @@ where
             if self.cache.contains_key(key) {
                 return Ok(true);
             }
-            Ok(self
-                .db
-                .find_one(bson::doc! { "key": bson::to_bson(key)? })
-                .await?
-                .is_some())
+            Ok(step(
+                Part::Database,
+                "Database, read",
+                self.db.find_one(bson::doc! { "key": bson::to_bson(key)? }),
+            )
+            .await?
+            .is_some())
         }
     }
 
@@ -310,9 +329,13 @@ where
         }
         let keys_bson: Vec<bson::Bson> =
             keys.iter().map(|key| bson::to_bson(key).unwrap()).collect();
-        self.db
-            .delete_many(bson::doc! { "key": { "$in": keys_bson } })
-            .await?;
+        step(
+            Part::Database,
+            "Database, write",
+            self.db
+                .delete_many(bson::doc! { "key": { "$in": keys_bson } }),
+        )
+        .await?;
         Ok(())
     }
 }

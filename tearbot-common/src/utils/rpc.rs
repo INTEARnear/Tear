@@ -10,6 +10,7 @@ use near_primitives::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use super::requests::get_reqwest_client;
+use super::response_time::{Part, SendMeasured, rpc_step_name, step};
 
 pub const RPC_URLS: &[&str] = &[
     "https://rpc.intea.rs",
@@ -52,14 +53,18 @@ macro_rules! try_rpc {
 }
 
 pub async fn rpc<I: Serialize, O: DeserializeOwned>(data: I) -> Result<O, anyhow::Error> {
+    let name = rpc_step_name(&serde_json::to_value(&data)?);
     try_rpc!(|rpc_url| {
-        let response = get_reqwest_client()
-            .post(rpc_url)
-            .json(&data)
-            .send()
-            .await?
-            .json::<serde_json::Value>()
-            .await?;
+        let response = step(Part::Rpc, name.clone(), async {
+            get_reqwest_client()
+                .post(rpc_url)
+                .json(&data)
+                .send()
+                .await?
+                .json::<serde_json::Value>()
+                .await
+        })
+        .await?;
         match serde_json::from_value::<RpcResponse<O>>(response.clone()) {
             Ok(v) => Ok(v.result),
             Err(_) => {
@@ -308,7 +313,7 @@ pub async fn get_tx_by_receipt(receipt_id: CryptoHash) -> Result<CryptoHash, any
     let response = get_reqwest_client()
         .post("https://tx.main.fastnear.com/v0/receipt")
         .json(&serde_json::json!({ "receipt_id": receipt_id }))
-        .send()
+        .send_measured()
         .await?
         .error_for_status()?
         .json::<Response>()

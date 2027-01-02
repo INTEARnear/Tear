@@ -15,6 +15,7 @@ use near_primitives::hash::CryptoHash;
 use near_primitives::types::BlockHeight;
 use tracing::Instrument;
 
+use crate::utils::response_time::{self, Kind};
 use crate::xeon::XeonBotModule;
 
 mod inindexer_backend;
@@ -106,6 +107,9 @@ pub async fn start_stream(
                 last_ping = std::time::Instant::now();
             }
 
+            let event_age = (chrono::Utc::now() - event.get_timestamp())
+                .to_std()
+                .unwrap_or_default();
             for handler in state.indexer_event_handlers().await.iter() {
                 let now = std::time::Instant::now();
                 tracing::debug!(target: "indexer_events", "Handling event {event:?}");
@@ -114,7 +118,14 @@ pub async fn start_stream(
                     module = handler.name(),
                     event_tx = event.transaction_id().map(tracing::field::display),
                 );
-                if let Err(err) = handler.handle_event(&event).instrument(span).await {
+                let handle_event = response_time::measure(
+                    Kind::Alert,
+                    handler.name(),
+                    now - event_age,
+                    "Blockchain and indexer",
+                    handler.handle_event(&event),
+                );
+                if let Err(err) = handle_event.instrument(span).await {
                     tracing::error!(
                         module = handler.name(),
                         "Failed to handle an event: {err:?}, {event:?}"

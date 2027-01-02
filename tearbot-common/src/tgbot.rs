@@ -45,13 +45,14 @@ use tracing::{Instrument, warn};
 
 use crate::bot_commands::{
     ConnectedAccounts, ConnectedNearAccount, MessageCommand, PaymentReference, TgCommand,
+    WRAP_SHARE_QUERY, WRAP_SHARE_WITHOUT_AMOUNTS_QUERY,
 };
 use crate::near_utils::FtBalance;
 use crate::utils::chat::ChatPermissionLevel;
 use crate::utils::markdownv2;
+use crate::utils::response_time::{self, Kind, message_step, variant_name};
 use crate::utils::rpc::view_cached_30s;
 use crate::utils::store::PersistentCachedStore;
-use crate::utils::telegram_stats::measure_answer;
 use crate::utils::tokens::{StringifiedBalance, WRAP_NEAR, format_tokens};
 use crate::utils::{UserInChat, format_duration, signing_client};
 use crate::xeon::{XeonState, module_span};
@@ -640,11 +641,15 @@ impl BotData {
             while let Some((received_at, msg)) = msg_receiver.recv().await {
                 let xeon = Arc::clone(&xeon);
                 let span = message_span(&msg);
-                let is_for_bot = msg.chat.is_private()
-                    || msg
-                        .text()
-                        .or(msg.caption())
-                        .is_some_and(|text| text.starts_with('/'));
+                let text = msg.text().or(msg.caption()).unwrap_or_default();
+                let is_for_bot = msg.chat.is_private() || text.starts_with('/');
+                let (kind, command) = if text.starts_with('/') {
+                    (Kind::Command, command_name(text))
+                } else if msg.chat.is_private() {
+                    (Kind::Text, "Without a question".to_string())
+                } else {
+                    (Kind::GroupMessage, "Any".to_string())
+                };
                 let handle_message = async move {
                     let text = msg.text().or(msg.caption()).unwrap_or_default();
                     let mut paid_for = None;
@@ -653,7 +658,10 @@ impl BotData {
                         let bot = xeon.bot(&me).unwrap();
                         match bot.parse_payment_payload(&payment.invoice_payload).await {
                             #[allow(unreachable_patterns)]
-                            Ok(payload) => paid_for = Some((payment, payload)),
+                            Ok(payload) => {
+                                response_time::set_payment(&payload);
+                                paid_for = Some((payment, payload));
+                            }
                             Err(err) => {
                                 tracing::error!(
                                     "Can't find what a payment of {} {} is for, charge {}: {err:#}",
@@ -716,6 +724,7 @@ impl BotData {
                             } else if let Some(command) =
                                 bot.get_message_command(&from_id, &msg.chat.id).await
                             {
+                                response_time::set_reply_to(&command);
                                 module
                                     .handle_message(
                                         &bot,
@@ -751,12 +760,10 @@ impl BotData {
                         }
                     }
                 };
-                let handle_message = handle_message.instrument(span);
-                if is_for_bot {
-                    tokio::spawn(measure_answer(received_at, handle_message));
-                } else {
-                    tokio::spawn(handle_message);
-                }
+                tokio::spawn(
+                    response_time::measure(kind, command, received_at, HANDED_OVER, handle_message)
+                        .instrument(span),
+                );
             }
         });
 
@@ -806,6 +813,10 @@ impl BotData {
                     username = callback_query.from.username,
                     chat = callback_query.message.as_ref().map(|m| m.chat().id.0),
                 );
+                let kind = match callback_query.inline_message_id {
+                    Some(_) => Kind::InlineButton,
+                    None => Kind::Button,
+                };
                 let handle_button = async move {
                     if let Some(data) = &callback_query.data
                         && data != DONT_CARE
@@ -818,6 +829,7 @@ impl BotData {
                         {
                             // Cut, as a command can have a whole photo
                             Ok(command) => {
+                                response_time::set_command(variant_name(&command));
                                 tracing::info!("Pressed {:.1000}", format!("{command:?}"))
                             }
                             Err(err) => {
@@ -906,7 +918,16 @@ impl BotData {
                         _ => {}
                     }
                 };
-                tokio::spawn(measure_answer(received_at, handle_button.instrument(span)));
+                tokio::spawn(
+                    response_time::measure(
+                        kind,
+                        DONT_CARE,
+                        received_at,
+                        HANDED_OVER,
+                        handle_button,
+                    )
+                    .instrument(span),
+                );
             }
         });
 
@@ -920,6 +941,7 @@ impl BotData {
                     user = inline_query.from.id.0,
                     username = inline_query.from.username,
                 );
+                let command = inline_query_name(&inline_query.query);
                 let handle_inline_query = async move {
                     tracing::info!("Inline query: {}", inline_query.query);
                     let bot = xeon.bot(&me).unwrap();
@@ -944,10 +966,16 @@ impl BotData {
                         );
                     }
                 };
-                tokio::spawn(measure_answer(
-                    received_at,
-                    handle_inline_query.instrument(span),
-                ));
+                tokio::spawn(
+                    response_time::measure(
+                        Kind::InlineQuery,
+                        command,
+                        received_at,
+                        HANDED_OVER,
+                        handle_inline_query,
+                    )
+                    .instrument(span),
+                );
             }
         });
         Ok(())
@@ -1181,7 +1209,7 @@ impl BotData {
         message: String,
         reply_markup: impl Into<ReplyMarkup>,
     ) -> Result<Message, anyhow::Error> {
-        Ok(
+        let request =
             attach_thread_id!(self.bot.send_message(chat_id.chat_id(), &message), chat_id)
                 .parse_mode(ParseMode::MarkdownV2)
                 .reply_markup(reply_markup)
@@ -1191,11 +1219,11 @@ impl BotData {
                     prefer_small_media: false,
                     prefer_large_media: false,
                     show_above_text: false,
-                })
-                .await
-                .inspect(log_sent)
-                .inspect_err(log_send_error(chat_id))?,
-        )
+                });
+        Ok(message_step(&message, request)
+            .await
+            .inspect(log_sent)
+            .inspect_err(log_send_error(chat_id))?)
     }
 
     pub async fn send_text_message_without_reply_markup(
@@ -1412,7 +1440,7 @@ impl BotData {
                 if !markdownv2::fits_in_message(&text) {
                     return self.send_as_document(chat_id, text, reply_markup).await;
                 }
-                let result = attach_thread_id!(
+                let request = attach_thread_id!(
                     self.bot.send_message(chat_id.chat_id(), text.clone()),
                     chat_id
                 )
@@ -1424,9 +1452,8 @@ impl BotData {
                     prefer_small_media: false,
                     prefer_large_media: false,
                     show_above_text: false,
-                })
-                .await;
-                match result {
+                });
+                match message_step(&text, request).await {
                     Err(RequestError::Api(ApiError::Unknown(error_text)))
                         if error_text == ENTITIES_TOO_LONG =>
                     {
@@ -1790,7 +1817,7 @@ impl<'a> TgCallbackContext<'a> {
             return Ok(());
         }
         if let Some(message_id) = self.last_message {
-            let edit_result = self
+            let request = self
                 .bot
                 .bot()
                 .edit_message_text(self.chat_id.chat_id(), message_id, text.clone())
@@ -1802,9 +1829,8 @@ impl<'a> TgCallbackContext<'a> {
                     prefer_large_media: false,
                     show_above_text: false,
                 })
-                .reply_markup(reply_markup.clone())
-                .await;
-            match edit_result {
+                .reply_markup(reply_markup.clone());
+            match message_step(&text, request).await {
                 Ok(_) => {}
                 Err(RequestError::Api(ApiError::MessageNotModified)) => {}
                 Err(RequestError::Api(ApiError::MessageToEditHasNoText)) => {
@@ -1966,6 +1992,66 @@ fn message_span(message: &Message) -> tracing::Span {
             .and_then(|user| user.username.as_deref()),
         chat = message.chat.id.0,
     )
+}
+
+/// The first step of each update, until its handler starts
+const HANDED_OVER: &str = "Receiving in teloxide";
+
+/// "/buy" for "/buy@bettearbot 5", and "/start buy" for a link to buy a token
+fn command_name(text: &str) -> String {
+    const LINKS: &[&str] = &[
+        "trade",
+        "buy",
+        "snipe",
+        "acc",
+        "holders",
+        "drop",
+        "wrap",
+        "badge",
+        "referrer",
+        "connect-accounts",
+        "meme-cooking-deposit",
+        "setup",
+        "buybot",
+        "nftbuybot",
+        "pricealerts",
+        "newtokens",
+        "lp",
+        "aimod",
+        "pricecommands",
+    ];
+    let mut words = text.split_whitespace();
+    let command = words.next().unwrap_or_default();
+    let command = command.split('@').next().unwrap_or_default().to_lowercase();
+    let Some(link) = words.next().filter(|_| command == "/start") else {
+        return command;
+    };
+    let link = match link.strip_prefix("ref-") {
+        Some(referral) => match referral.split_once('-') {
+            Some((_referrer, link)) => link,
+            None => return "/start of a referral".to_string(),
+        },
+        None => link,
+    };
+    match LINKS.iter().find(|name| link.starts_with(**name)) {
+        Some(name) => format!("/start {name}"),
+        None => "/start with another link".to_string(),
+    }
+}
+
+fn inline_query_name(query: &str) -> &'static str {
+    if query == WRAP_SHARE_QUERY || query == WRAP_SHARE_WITHOUT_AMOUNTS_QUERY {
+        return "2026 Wrapped";
+    }
+    let words = query.split_whitespace().collect::<Vec<_>>();
+    match (words.first(), words.last()) {
+        (None, _) => "Nothing typed",
+        (Some(&("drop" | "teardrop" | "tip")), _) => "drop",
+        (_, Some(&"swaps")) => "swaps",
+        (_, Some(&"trades")) => "trades",
+        (_, Some(&"tx")) => "tx",
+        _ => "Search",
+    }
 }
 
 fn log_sent(message: &Message) {

@@ -37,6 +37,7 @@ use tearbot_common::{
         format_date_time, format_duration,
         intear_api::{INTEAR_API_URL, Table},
         requests::{get_cached_30s, get_reqwest_client},
+        response_time::SendMeasured,
         rpc::{rpc, view_account_cached_30s},
         tokens::{
             format_account_id, format_near_amount, format_tokens, format_usd_amount,
@@ -132,7 +133,7 @@ impl FastnearTransaction {
         let mut transactions = get_reqwest_client()
             .post("https://tx.main.fastnear.com/v0/transactions")
             .json(&serde_json::json!({ "tx_hashes": tx_hashes }))
-            .send()
+            .send_measured()
             .await?
             .error_for_status()?
             .json::<Response>()

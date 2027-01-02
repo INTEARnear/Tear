@@ -4,6 +4,8 @@ use cached::proc_macro::cached;
 use lazy_static::lazy_static;
 use serde::de::DeserializeOwned;
 
+use super::response_time::SendMeasured;
+
 lazy_static! {
     static ref CLIENT: reqwest::Client = reqwest::Client::builder()
         .user_agent("Tear Bot")
@@ -17,7 +19,12 @@ pub fn get_reqwest_client() -> &'static reqwest::Client {
 }
 
 async fn _get_internal(uri: &str) -> Result<serde_json::Value, anyhow::Error> {
-    Ok(get_reqwest_client().get(uri).send().await?.json().await?)
+    Ok(get_reqwest_client()
+        .get(uri)
+        .send_measured()
+        .await?
+        .json()
+        .await?)
 }
 
 #[cached(time = 30, result = true, size = 50)]
