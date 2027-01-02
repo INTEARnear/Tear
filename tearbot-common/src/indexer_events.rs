@@ -12,6 +12,7 @@ use intear_events::events::{
     trade::{trade_pool_change::TradePoolChangeEvent, trade_swap::TradeSwapEvent},
 };
 use near_primitives::hash::CryptoHash;
+use near_primitives::types::BlockHeight;
 use tracing::Instrument;
 
 use crate::xeon::XeonBotModule;
@@ -36,7 +37,49 @@ pub async fn start_stream(
         let mut last_ping = std::time::Instant::now();
         let mut last_delay_warning = None;
 
-        while let Some(event) = rx.recv().await {
+        const STATS_FREQUENCY: std::time::Duration = std::time::Duration::from_secs(60);
+        let mut stats_timer = tokio::time::interval_at(
+            tokio::time::Instant::now() + STATS_FREQUENCY,
+            STATS_FREQUENCY,
+        );
+        stats_timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut events_handled = 0u64;
+        let mut newest_block = None;
+        let mut newest_price_timestamp = None;
+        let mut slowest_handler = None;
+
+        loop {
+            let event = tokio::select! {
+                event = rx.recv() => event,
+                _ = stats_timer.tick() => {
+                    let (block, block_timestamp) = newest_block.unzip();
+                    let (slowest_module, slowest_elapsed) = slowest_handler.take().unzip();
+                    let milliseconds_since = |timestamp: chrono::DateTime<chrono::Utc>| {
+                        (chrono::Utc::now() - timestamp).num_milliseconds()
+                    };
+                    tracing::info!(
+                        block,
+                        events = events_handled,
+                        behind_ms = block_timestamp.map(milliseconds_since),
+                        price_age_ms = newest_price_timestamp.map(milliseconds_since),
+                        slowest_module,
+                        slowest_ms = slowest_elapsed
+                            .map(|elapsed: std::time::Duration| elapsed.as_millis() as u64),
+                        "Handled {events_handled} events in the last minute"
+                    );
+                    events_handled = 0;
+                    continue;
+                }
+            };
+            let Some(event) = event else {
+                break;
+            };
+            events_handled += 1;
+            match event.block_height() {
+                Some(block) => newest_block = Some((block, event.get_timestamp())),
+                None => newest_price_timestamp = Some(event.get_timestamp()),
+            }
+
             const DELAY_WARNING_THRESHOLD: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
             const DELAY_WARNING_FREQUENCY: std::time::Duration = std::time::Duration::from_secs(60);
             let delay = chrono::Utc::now() - event.get_timestamp();
@@ -79,6 +122,9 @@ pub async fn start_stream(
                 }
                 tracing::debug!(target: "indexer_events", "Event Handled");
                 let elapsed = now.elapsed();
+                if slowest_handler.is_none_or(|(_, slowest)| elapsed > slowest) {
+                    slowest_handler = Some((handler.name(), elapsed));
+                }
                 const HANDLER_WARNING_THRESHOLD: std::time::Duration =
                     std::time::Duration::from_secs(1);
                 if elapsed > HANDLER_WARNING_THRESHOLD {
@@ -126,6 +172,24 @@ impl IndexerEvent {
             IndexerEvent::TxTransaction(event) => event.block_timestamp_nanosec,
         };
         chrono::DateTime::from_timestamp_nanos(nanosec as i64)
+    }
+
+    /// `None` for prices, which aren't from a block
+    pub fn block_height(&self) -> Option<BlockHeight> {
+        match self {
+            IndexerEvent::NftMint(event) => Some(event.block_height),
+            IndexerEvent::NftTransfer(event) => Some(event.block_height),
+            IndexerEvent::NftBurn(event) => Some(event.block_height),
+            IndexerEvent::TradeSwap(event) => Some(event.block_height),
+            IndexerEvent::PriceToken(_) => None,
+            IndexerEvent::NewContractNep141(event) => Some(event.block_height),
+            IndexerEvent::TradePoolChange(event) => Some(event.block_height),
+            IndexerEvent::LogText(event) => Some(event.block_height),
+            IndexerEvent::LogNep297(event) => Some(event.block_height),
+            IndexerEvent::LiquidityPool(event) => Some(event.block_height),
+            IndexerEvent::FtTransfer(event) => Some(event.block_height),
+            IndexerEvent::TxTransaction(event) => Some(event.block_height),
+        }
     }
 
     pub fn transaction_id(&self) -> Option<CryptoHash> {

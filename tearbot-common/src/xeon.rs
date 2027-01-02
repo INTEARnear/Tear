@@ -464,6 +464,7 @@ async fn follow_tokens(prices: Arc<RwLock<HashMap<AccountId, TokenInfo>>>) {
             let mut prices = prices.write().await;
             for (account_id, changed_fields) in changes.set {
                 let token = fields.entry(account_id.clone()).or_insert_with(|| {
+                    tracing::info!(new_token = %account_id, "Intear API has a new token");
                     serde_json::Map::from_iter([(
                         "account_id".to_string(),
                         account_id.to_string().into(),
