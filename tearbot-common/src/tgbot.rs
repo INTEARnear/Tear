@@ -51,6 +51,7 @@ use crate::utils::chat::ChatPermissionLevel;
 use crate::utils::markdownv2;
 use crate::utils::rpc::view_cached_30s;
 use crate::utils::store::PersistentCachedStore;
+use crate::utils::telegram_stats::measure_answer;
 use crate::utils::tokens::{StringifiedBalance, WRAP_NEAR, format_tokens};
 use crate::utils::{UserInChat, format_duration, signing_client};
 use crate::xeon::{XeonState, module_span};
@@ -555,13 +556,15 @@ impl BotData {
         let bot_clone = self.bot.clone();
         tokio::spawn(async move {
             let handler = dptree::entry()
-                .branch(Update::filter_message().endpoint(move |msg: Message| {
-                    let msg_sender = msg_sender.clone();
-                    async move {
-                        msg_sender.send(msg).await.unwrap();
-                        Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
-                    }
-                }))
+                .branch(
+                    Update::filter_message().endpoint(move |update: Update, msg: Message| {
+                        let msg_sender = msg_sender.clone();
+                        async move {
+                            msg_sender.send((update.received_at, msg)).await.unwrap();
+                            Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
+                        }
+                    }),
+                )
                 .branch(
                     Update::filter_edited_message().endpoint(move |msg: Message| {
                         let edited_msg_sender = edited_msg_sender.clone();
@@ -572,10 +575,13 @@ impl BotData {
                     }),
                 )
                 .branch(Update::filter_callback_query().endpoint(
-                    move |callback_query: CallbackQuery| {
+                    move |update: Update, callback_query: CallbackQuery| {
                         let callback_query_sender = callback_query_sender.clone();
                         async move {
-                            callback_query_sender.send(callback_query).await.unwrap();
+                            callback_query_sender
+                                .send((update.received_at, callback_query))
+                                .await
+                                .unwrap();
                             Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
                         }
                     },
@@ -596,10 +602,13 @@ impl BotData {
                     },
                 ))
                 .branch(Update::filter_inline_query().endpoint(
-                    move |inline_query: InlineQuery| {
+                    move |update: Update, inline_query: InlineQuery| {
                         let inline_query_sender = inline_query_sender.clone();
                         async move {
-                            inline_query_sender.send(inline_query).await.unwrap();
+                            inline_query_sender
+                                .send((update.received_at, inline_query))
+                                .await
+                                .unwrap();
                             Ok(())
                         }
                     },
@@ -628,9 +637,14 @@ impl BotData {
         let me = self.id();
         let xeon = Arc::clone(&self.xeon);
         tokio::spawn(async move {
-            while let Some(msg) = msg_receiver.recv().await {
+            while let Some((received_at, msg)) = msg_receiver.recv().await {
                 let xeon = Arc::clone(&xeon);
                 let span = message_span(&msg);
+                let is_for_bot = msg.chat.is_private()
+                    || msg
+                        .text()
+                        .or(msg.caption())
+                        .is_some_and(|text| text.starts_with('/'));
                 let handle_message = async move {
                     let text = msg.text().or(msg.caption()).unwrap_or_default();
                     let mut paid_for = None;
@@ -650,7 +664,7 @@ impl BotData {
                                 return;
                             }
                         }
-                    } else if msg.chat.is_private() || text.starts_with('/') {
+                    } else if is_for_bot {
                         tracing::info!("Message: {text}");
                     } else {
                         tracing::debug!("Message: {text}");
@@ -737,7 +751,12 @@ impl BotData {
                         }
                     }
                 };
-                tokio::spawn(handle_message.instrument(span));
+                let handle_message = handle_message.instrument(span);
+                if is_for_bot {
+                    tokio::spawn(measure_answer(received_at, handle_message));
+                } else {
+                    tokio::spawn(handle_message);
+                }
             }
         });
 
@@ -778,7 +797,7 @@ impl BotData {
 
         let xeon = Arc::clone(&self.xeon);
         tokio::spawn(async move {
-            while let Some(callback_query) = callback_query_receiver.recv().await {
+            while let Some((received_at, callback_query)) = callback_query_receiver.recv().await {
                 let xeon = Arc::clone(&xeon);
                 let span = tracing::info_span!(
                     "button",
@@ -887,13 +906,13 @@ impl BotData {
                         _ => {}
                     }
                 };
-                tokio::spawn(handle_button.instrument(span));
+                tokio::spawn(measure_answer(received_at, handle_button.instrument(span)));
             }
         });
 
         let xeon = Arc::clone(&self.xeon);
         tokio::spawn(async move {
-            while let Some(inline_query) = inline_query_receiver.recv().await {
+            while let Some((received_at, inline_query)) = inline_query_receiver.recv().await {
                 let xeon = Arc::clone(&xeon);
                 let span = tracing::info_span!(
                     "inline_query",
@@ -925,7 +944,10 @@ impl BotData {
                         );
                     }
                 };
-                tokio::spawn(handle_inline_query.instrument(span));
+                tokio::spawn(measure_answer(
+                    received_at,
+                    handle_inline_query.instrument(span),
+                ));
             }
         });
         Ok(())

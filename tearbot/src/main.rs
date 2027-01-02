@@ -31,6 +31,7 @@ use tearbot_common::teloxide::adaptors::CacheMe;
 use tearbot_common::teloxide::adaptors::throttle::Limits;
 use tearbot_common::teloxide::prelude::{Bot, RequesterExt};
 use tearbot_common::tgbot::{BotData, BotType};
+use tearbot_common::utils::telegram_stats;
 use tearbot_common::xeon::Xeon;
 #[cfg(feature = "tip-bot-module")]
 use tip_bot::TipBotModule;
@@ -73,6 +74,7 @@ fn main() -> Result<(), anyhow::Error> {
                 "http://localhost:5555".parse().unwrap()
             };
 
+            telegram_stats::start();
             if let Ok(main_bot_token) = std::env::var("MAIN_TOKEN") {
                 let main_bot = BotData::new(
                     CacheMe::new(

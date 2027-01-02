@@ -10,6 +10,7 @@ pub mod nep297_events;
 pub mod requests;
 pub mod rpc;
 pub mod store;
+pub mod telegram_stats;
 pub mod tokens;
 pub mod transfer;
 
@@ -179,12 +180,13 @@ lazy_static::lazy_static! {
     };
 }
 
-/// `tokio::spawn`, but what the task logs keeps the user, module and request of the current span
+/// `tokio::spawn`, but what the task logs keeps the user, module and request of the current span, and
+/// the user's answer can come from the task
 pub fn spawn_in_span<F>(task: F) -> tokio::task::JoinHandle<F::Output>
 where
     F: Future<Output: Send> + Send + 'static,
 {
-    tokio::spawn(task.in_current_span())
+    tokio::spawn(telegram_stats::keep_expected_answer(task.in_current_span()))
 }
 
 /// Transactions sent with it wait until they're executed, not until that's final
