@@ -31,7 +31,7 @@ use tearbot_common::{
 use tearbot_common::{
     bot_commands::MessageCommand,
     indexer_events::{IndexerEvent, IndexerEventHandler},
-    tgbot::{BotData, BotType, MustAnswerCallbackQuery, TgCallbackContext},
+    tgbot::{BotData, BotType, TgCallbackContext},
     xeon::{XeonBotModule, XeonState},
 };
 
@@ -483,20 +483,17 @@ impl XeonBotModule for WalletTrackingModule {
                         .await?;
                     return Ok(());
                 };
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        bot,
+                self.handle_callback(TgCallbackContext::new(
+                    bot,
+                    user_id,
+                    chat_id,
+                    None,
+                    &bot.to_callback_data(
+                        &TgCommand::WalletTrackingAddAccount(target_chat_id, account_id),
                         user_id,
-                        chat_id,
-                        None,
-                        &bot.to_callback_data(
-                            &TgCommand::WalletTrackingAddAccount(target_chat_id, account_id),
-                            user_id,
-                        )
-                        .await,
-                    ),
-                    &mut None,
-                )
+                    )
+                    .await,
+                ))
                 .await?;
             }
             MessageCommand::WalletTrackingAccountSetName(target_chat_id, account_id) => {
@@ -521,24 +518,21 @@ impl XeonBotModule for WalletTrackingModule {
                         .await?;
                     return Ok(());
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        bot,
+                self.handle_callback(TgCallbackContext::new(
+                    bot,
+                    user_id,
+                    chat_id,
+                    None,
+                    &bot.to_callback_data(
+                        &TgCommand::WalletTrackingAccountSetName(
+                            target_chat_id,
+                            account_id,
+                            Some(name.to_string()),
+                        ),
                         user_id,
-                        chat_id,
-                        None,
-                        &bot.to_callback_data(
-                            &TgCommand::WalletTrackingAccountSetName(
-                                target_chat_id,
-                                account_id,
-                                Some(name.to_string()),
-                            ),
-                            user_id,
-                        )
-                        .await,
-                    ),
-                    &mut None,
-                )
+                    )
+                    .await,
+                ))
                 .await?;
             }
             _ => {}
@@ -549,7 +543,6 @@ impl XeonBotModule for WalletTrackingModule {
     async fn handle_callback<'a>(
         &'a self,
         mut context: TgCallbackContext<'a>,
-        _query: &mut Option<MustAnswerCallbackQuery>,
     ) -> Result<(), anyhow::Error> {
         if context.bot().bot_type() != BotType::Main {
             return Ok(());
@@ -559,21 +552,15 @@ impl XeonBotModule for WalletTrackingModule {
         }
         match context.parse_command().await? {
             TgCommand::WalletTrackingSettings(target_chat_id) => {
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::WalletTrackingSettingsPage(
-                                target_chat_id,
-                                0,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::WalletTrackingSettingsPage(target_chat_id, 0))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::WalletTrackingSettingsPage(target_chat_id, page) => {
@@ -707,21 +694,18 @@ impl XeonBotModule for WalletTrackingModule {
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::WalletTrackingSettingsPage(
-                                target_chat_id,
-                                page_of_removed_account,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::WalletTrackingSettingsPage(
+                            target_chat_id,
+                            page_of_removed_account,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::WalletTrackingAdd(target_chat_id) => {
@@ -782,21 +766,18 @@ impl XeonBotModule for WalletTrackingModule {
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::WalletTrackingAccount(
-                                target_chat_id,
-                                account_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::WalletTrackingAccount(
+                            target_chat_id,
+                            account_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::WalletTrackingAccount(target_chat_id, account_id) => {
@@ -945,21 +926,18 @@ impl XeonBotModule for WalletTrackingModule {
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::WalletTrackingAccount(
-                                target_chat_id,
-                                account_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::WalletTrackingAccount(
+                            target_chat_id,
+                            account_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::WalletTrackingAccountToggleNft(target_chat_id, account_id, value) => {
@@ -979,21 +957,18 @@ impl XeonBotModule for WalletTrackingModule {
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::WalletTrackingAccount(
-                                target_chat_id,
-                                account_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::WalletTrackingAccount(
+                            target_chat_id,
+                            account_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::WalletTrackingAccountToggleSwaps(target_chat_id, account_id, value) => {
@@ -1013,21 +988,18 @@ impl XeonBotModule for WalletTrackingModule {
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::WalletTrackingAccount(
-                                target_chat_id,
-                                account_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::WalletTrackingAccount(
+                            target_chat_id,
+                            account_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::WalletTrackingAccountToggleTransaction(
@@ -1051,21 +1023,18 @@ impl XeonBotModule for WalletTrackingModule {
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::WalletTrackingAccount(
-                                target_chat_id,
-                                account_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::WalletTrackingAccount(
+                            target_chat_id,
+                            account_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::WalletTrackingAccountToggleStaking(target_chat_id, account_id, value) => {
@@ -1085,21 +1054,18 @@ impl XeonBotModule for WalletTrackingModule {
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::WalletTrackingAccount(
-                                target_chat_id,
-                                account_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::WalletTrackingAccount(
+                            target_chat_id,
+                            account_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::WalletTrackingAccountEditName(target_chat_id, account_id) => {
@@ -1173,21 +1139,18 @@ impl XeonBotModule for WalletTrackingModule {
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::WalletTrackingAccount(
-                                target_chat_id,
-                                account_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::WalletTrackingAccount(
+                            target_chat_id,
+                            account_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             _ => {}

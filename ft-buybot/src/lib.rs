@@ -13,8 +13,7 @@ use tearbot_common::near_utils::{FtBalance, dec_format};
 use tearbot_common::teloxide::RequestError;
 use tearbot_common::teloxide::utils::markdown;
 use tearbot_common::tgbot::{
-    Attachment, BotData, BotType, MustAnswerCallbackQuery, NotificationDestination,
-    TgCallbackContext,
+    Attachment, BotData, BotType, NotificationDestination, TgCallbackContext,
 };
 use tearbot_common::utils::apis::search_token;
 use tearbot_common::utils::chat::{
@@ -2365,7 +2364,6 @@ impl XeonBotModule for FtBuybotModule {
                         )
                         .await,
                     ),
-                    &mut None,
                 )
                 .await?;
             }
@@ -2418,7 +2416,6 @@ impl XeonBotModule for FtBuybotModule {
                                 )
                                 .await,
                             ),
-                            &mut None,
                         )
                         .await?;
                     } else {
@@ -2504,7 +2501,6 @@ impl XeonBotModule for FtBuybotModule {
                         )
                         .await,
                     ),
-                    &mut None,
                 )
                 .await?;
             }
@@ -2585,7 +2581,6 @@ impl XeonBotModule for FtBuybotModule {
                             )
                             .await,
                         ),
-                        &mut None,
                     )
                     .await?;
                 } else {
@@ -2664,7 +2659,6 @@ impl XeonBotModule for FtBuybotModule {
                             )
                             .await,
                         ),
-                        &mut None,
                     )
                     .await?;
                 } else {
@@ -2691,7 +2685,6 @@ impl XeonBotModule for FtBuybotModule {
     async fn handle_callback<'a>(
         &'a self,
         mut context: TgCallbackContext<'a>,
-        _query: &mut Option<MustAnswerCallbackQuery>,
     ) -> Result<(), anyhow::Error> {
         if context.bot().bot_type() != BotType::Main {
             return Ok(());
@@ -3121,21 +3114,18 @@ Examples:
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsDisableSubscriptionBuys(target_chat_id, token_id) => {
@@ -3163,21 +3153,18 @@ Examples:
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsEnableSubscriptionLpAdd(target_chat_id, token_id) => {
@@ -3211,21 +3198,18 @@ Examples:
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsDisableSubscriptionLpAdd(target_chat_id, token_id) => {
@@ -3253,21 +3237,18 @@ Examples:
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsEnableSubscriptionLpRemove(target_chat_id, token_id) => {
@@ -3301,21 +3282,18 @@ Examples:
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsDisableSubscriptionLpRemove(target_chat_id, token_id) => {
@@ -3343,21 +3321,18 @@ Examples:
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsEnableSubscriptionSells(target_chat_id, token_id) => {
@@ -3385,21 +3360,18 @@ Examples:
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsDisableSubscriptionSells(target_chat_id, token_id) => {
@@ -3427,21 +3399,18 @@ Examples:
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsRemoveSubscription(target_chat_id, token_id) => {
@@ -3757,21 +3726,18 @@ Examples:
                         .insert_or_update(target_chat_id, subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsConfigureSubscription(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsSubscriptionAttachmentPhoto(
@@ -4558,22 +4524,19 @@ One link per line, you can have any amount of links\\.
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
 
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsReorderComponents(
-                                target_chat_id,
-                                token_id,
-                                mode,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsReorderComponents(
+                            target_chat_id,
+                            token_id,
+                            mode,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentPrice(target_chat_id, token_id) => {
@@ -4668,21 +4631,18 @@ One link per line, you can have any amount of links\\.
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentPrice(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentPrice(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentPriceDisable(target_chat_id, token_id) => {
@@ -4713,21 +4673,18 @@ One link per line, you can have any amount of links\\.
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentPrice(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentPrice(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentFullyDilutedValuation(target_chat_id, token_id) => {
@@ -4914,23 +4871,20 @@ One link per line, you can have any amount of links\\.
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(
-                                &TgCommand::FtNotificationsComponentFullyDilutedValuation(
-                                    target_chat_id,
-                                    token_id,
-                                ),
-                            )
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(
+                            &TgCommand::FtNotificationsComponentFullyDilutedValuation(
+                                target_chat_id,
+                                token_id,
+                            ),
+                        )
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentFullyDilutedValuationDisable(
@@ -4964,23 +4918,20 @@ One link per line, you can have any amount of links\\.
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(
-                                &TgCommand::FtNotificationsComponentFullyDilutedValuation(
-                                    target_chat_id,
-                                    token_id,
-                                ),
-                            )
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(
+                            &TgCommand::FtNotificationsComponentFullyDilutedValuation(
+                                target_chat_id,
+                                token_id,
+                            ),
+                        )
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentFullyDilutedValuationCycle(
@@ -5055,23 +5006,20 @@ One link per line, you can have any amount of links\\.
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(
-                                &TgCommand::FtNotificationsComponentFullyDilutedValuation(
-                                    target_chat_id,
-                                    token_id,
-                                ),
-                            )
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(
+                            &TgCommand::FtNotificationsComponentFullyDilutedValuation(
+                                target_chat_id,
+                                token_id,
+                            ),
+                        )
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentFullyDilutedValuationEditExcludedAddresses(
@@ -5237,21 +5185,18 @@ One link per line, you can have any amount of links\\.
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentContractAddress(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentContractAddress(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentContractAddressDisable(target_chat_id, token_id) => {
@@ -5282,21 +5227,18 @@ One link per line, you can have any amount of links\\.
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentContractAddress(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentContractAddress(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentNearPrice(target_chat_id, token_id) => {
@@ -5393,21 +5335,18 @@ One link per line, you can have any amount of links\\.
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentNearPrice(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentNearPrice(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentNearPriceDisable(target_chat_id, token_id) => {
@@ -5438,21 +5377,18 @@ One link per line, you can have any amount of links\\.
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentNearPrice(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentNearPrice(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentEmojis(target_chat_id, token_id) => {
@@ -5722,21 +5658,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentEmojisEnable(target_chat_id, token_id) => {
@@ -5780,21 +5713,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentEmojisDisable(target_chat_id, token_id) => {
@@ -5825,21 +5755,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentEmojis(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentTrader(target_chat_id, token_id) => {
@@ -6008,21 +5935,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentTraderDisable(target_chat_id, token_id) => {
@@ -6053,21 +5977,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
 
@@ -6111,21 +6032,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentTraderExistingHolderCycle(
@@ -6172,21 +6090,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentTraderShowSocialNameEnable(
@@ -6228,21 +6143,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentTraderShowSocialNameDisable(
@@ -6284,21 +6196,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentTrader(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentWhaleAlert(target_chat_id, token_id) => {
@@ -6438,21 +6347,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentWhaleAlert(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentWhaleAlert(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentWhaleAlertDisable(target_chat_id, token_id) => {
@@ -6485,21 +6391,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentWhaleAlert(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentWhaleAlert(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentWhaleAlertEditThreshold(
@@ -6629,21 +6532,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentAmount(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentAmount(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::FtNotificationsComponentAmountDisable(target_chat_id, token_id) => {
@@ -6674,21 +6574,18 @@ Current emojis: {}
                     .subscribers
                     .insert_or_update(target_chat_id, subscriber)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::FtNotificationsComponentAmount(
-                                target_chat_id,
-                                token_id,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::FtNotificationsComponentAmount(
+                            target_chat_id,
+                            token_id,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             _ => {}

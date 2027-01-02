@@ -29,7 +29,7 @@ use tearbot_common::{
         },
         utils::markdown,
     },
-    tgbot::{BotData, MustAnswerCallbackQuery, TgCallbackContext},
+    tgbot::{BotData, TgCallbackContext},
     utils::{
         apis::search_token,
         cosmetics::CosmeticsPlace,
@@ -183,11 +183,7 @@ impl XeonBotModule for ExplorerModule {
         Ok(())
     }
 
-    async fn handle_callback<'a>(
-        &'a self,
-        _context: TgCallbackContext<'a>,
-        _query: &mut Option<MustAnswerCallbackQuery>,
-    ) -> Result<()> {
+    async fn handle_callback<'a>(&'a self, _context: TgCallbackContext<'a>) -> Result<()> {
         Ok(())
     }
 

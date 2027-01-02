@@ -9,7 +9,7 @@ use crate::bot_commands::PoolId;
 use crate::{
     bot_commands::{MessageCommand, PaymentReference},
     indexer_events::IndexerEventHandler,
-    tgbot::{BotData, MustAnswerCallbackQuery, TgCallbackContext},
+    tgbot::{BotData, TgCallbackContext},
     utils::{
         intear_api::{ApiError, INTEAR_API_WEBSOCKET_URL, Table},
         tokens::{TokenDecimals, WRAP_NEAR},
@@ -544,7 +544,6 @@ pub trait XeonBotModule: Send + Sync + 'static {
     async fn handle_callback<'a>(
         &'a self,
         mut ctx: TgCallbackContext<'a>,
-        query: &mut Option<MustAnswerCallbackQuery>,
     ) -> Result<(), anyhow::Error>;
 
     #[allow(unused_variables)]
@@ -554,7 +553,6 @@ pub trait XeonBotModule: Send + Sync + 'static {
         user_id: UserId,
         inline_message_id: String,
         data: &str,
-        query: &mut Option<MustAnswerCallbackQuery>,
     ) -> Result<(), anyhow::Error> {
         Ok(())
     }

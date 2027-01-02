@@ -23,9 +23,7 @@ use tearbot_common::teloxide::types::ParseMode;
 use tearbot_common::teloxide::types::ReplyParameters;
 use tearbot_common::teloxide::types::{InlineKeyboardButton, InlineKeyboardMarkup};
 use tearbot_common::teloxide::utils::markdown;
-use tearbot_common::tgbot::{
-    BotData, BotType, MustAnswerCallbackQuery, NotificationDestination, TgCallbackContext,
-};
+use tearbot_common::tgbot::{BotData, BotType, NotificationDestination, TgCallbackContext};
 use tearbot_common::utils::apis::search_token;
 use tearbot_common::utils::chat::{
     DM_CHAT, check_admin_permission_in_chat, get_chat_title_cached_5m,
@@ -873,23 +871,20 @@ impl XeonBotModule for TipBotModule {
 
                 if text.to_lowercase() == "near" {
                     return self
-                        .handle_callback(
-                            TgCallbackContext::new(
-                                bot,
+                        .handle_callback(TgCallbackContext::new(
+                            bot,
+                            user_id,
+                            chat_id,
+                            None,
+                            &bot.to_callback_data(
+                                &TgCommand::TipBotAddTokenConfirm {
+                                    target_chat_id,
+                                    contract: "near".parse().unwrap(),
+                                },
                                 user_id,
-                                chat_id,
-                                None,
-                                &bot.to_callback_data(
-                                    &TgCommand::TipBotAddTokenConfirm {
-                                        target_chat_id,
-                                        contract: "near".parse().unwrap(),
-                                    },
-                                    user_id,
-                                )
-                                .await,
-                            ),
-                            &mut None,
-                        )
+                            )
+                            .await,
+                        ))
                         .await;
                 }
 
@@ -963,7 +958,6 @@ impl XeonBotModule for TipBotModule {
     async fn handle_callback<'a>(
         &'a self,
         mut context: TgCallbackContext<'a>,
-        _query: &mut Option<MustAnswerCallbackQuery>,
     ) -> Result<(), anyhow::Error> {
         if context.bot().bot_type() != BotType::Main {
             return Ok(());
@@ -1440,18 +1434,15 @@ Reply to someone's message with `/<ticker> <amount>` to send a tip in the chat\\
                         .await?;
                 }
 
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::TipBotManageTokens { target_chat_id })
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::TipBotManageTokens { target_chat_id })
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::TipBotExportWallet { target_chat_id } => {

@@ -30,7 +30,7 @@ use teloxide::prelude::Update;
 use teloxide::prelude::UserId;
 use teloxide::prelude::{LoggingErrorHandler, dptree};
 use teloxide::types::{
-    CallbackQueryId, FileId, InlineKeyboardMarkup, InlineQuery, InputFile, LinkPreviewOptions,
+    FileId, InlineKeyboardMarkup, InlineQuery, InputFile, LinkPreviewOptions,
     MaybeInaccessibleMessage, MessageId, ParseMode, ReplyMarkup, ThreadId,
 };
 use teloxide::update_listeners::webhooks;
@@ -54,7 +54,7 @@ use crate::utils::response_time::{self, Kind, message_step, variant_name};
 use crate::utils::rpc::view_cached_30s;
 use crate::utils::store::PersistentCachedStore;
 use crate::utils::tokens::{StringifiedBalance, WRAP_NEAR, format_tokens};
-use crate::utils::{UserInChat, format_duration, signing_client};
+use crate::utils::{UserInChat, format_duration, signing_client, spawn_in_span};
 use crate::xeon::{XeonState, module_span};
 
 macro_rules! attach_thread_id {
@@ -838,6 +838,18 @@ impl BotData {
                             }
                         }
                     }
+                    let xeon_clone = Arc::clone(&xeon);
+                    let callback_query_id = callback_query.id.clone();
+                    spawn_in_span(async move {
+                        let bot = xeon_clone.bot(&me).unwrap();
+                        if let Err(err) = bot
+                            .bot()
+                            .answer_callback_query(callback_query_id.clone())
+                            .await
+                        {
+                            warn!("Error answering callback query {callback_query_id}: {err:?}");
+                        }
+                    });
                     match (
                         callback_query.data,
                         callback_query.message,
@@ -866,13 +878,8 @@ impl BotData {
                                     Some(message.id()),
                                     &data,
                                 );
-                                let mut query = Some(MustAnswerCallbackQuery {
-                                    bot_id: me,
-                                    callback_query: callback_query.id.clone(),
-                                    callback_query_answered: false,
-                                });
                                 if let Err(err) = module
-                                    .handle_callback(context, &mut query)
+                                    .handle_callback(context)
                                     .instrument(module_span(module.as_ref()))
                                     .await
                                 {
@@ -881,26 +888,17 @@ impl BotData {
                                         "Failed to handle callback data: {err:?}, data: {data}"
                                     );
                                 }
-                                if let Some(query) = query {
-                                    query.answer_callback_query(&xeon).await;
-                                }
                             }
                         }
                         (Some(data), None, Some(inline_message_id)) => {
                             for module in xeon.bot_modules().await.iter() {
                                 let bot = xeon.bot(&me).unwrap();
-                                let mut query = Some(MustAnswerCallbackQuery {
-                                    bot_id: me,
-                                    callback_query: callback_query.id.clone(),
-                                    callback_query_answered: false,
-                                });
                                 if let Err(err) = module
                                     .handle_inline_callback(
                                         bot.value(),
                                         callback_query.from.id,
                                         inline_message_id.clone(),
                                         &data,
-                                        &mut query,
                                     )
                                     .instrument(module_span(module.as_ref()))
                                     .await
@@ -909,9 +907,6 @@ impl BotData {
                                         module = module.name(),
                                         "Failed to handle inline callback data: {err:?}, data: {data}"
                                     );
-                                }
-                                if let Some(query) = query {
-                                    query.answer_callback_query(&xeon).await;
                                 }
                             }
                         }
@@ -1942,40 +1937,6 @@ pub enum Attachment {
     DocumentUrl(Url, String),
     DocumentText(String, String),
     DocumentFileId(FileId, String),
-}
-
-pub struct MustAnswerCallbackQuery {
-    bot_id: UserId,
-    callback_query: CallbackQueryId,
-    callback_query_answered: bool,
-}
-
-impl MustAnswerCallbackQuery {
-    pub async fn answer_callback_query(mut self, xeon: &XeonState) {
-        let bot = xeon
-            .bot(&self.bot_id)
-            .expect("Bot not found while answering a callbakc query");
-        if let Err(err) = bot
-            .bot()
-            .answer_callback_query(self.callback_query.clone())
-            .await
-        {
-            warn!(
-                "Error answering callback query {}: {:?}",
-                self.callback_query, err
-            );
-        }
-        self.callback_query_answered = true;
-    }
-}
-
-impl Drop for MustAnswerCallbackQuery {
-    fn drop(&mut self) {
-        // If a handler panicked, a second panic here would abort the whole process
-        if !self.callback_query_answered && !std::thread::panicking() {
-            panic!("Callback query {} was not answered", self.callback_query);
-        }
-    }
 }
 
 /// Undocumented server limit on the total size of message entities, mostly link URLs

@@ -44,7 +44,7 @@ use tearbot_common::{
         },
         utils::markdown,
     },
-    tgbot::{Attachment, BotData, BotType, DONT_CARE, MustAnswerCallbackQuery, TgCallbackContext},
+    tgbot::{Attachment, BotData, BotType, DONT_CARE, TgCallbackContext},
     utils::{
         chat::{
             ChatPermissionLevel, check_admin_permission_in_chat, get_chat_title_cached_5m,
@@ -502,16 +502,13 @@ impl XeonBotModule for HubModule {
                 if text == "/trade" {
                     for module in bot.xeon().bot_modules().await.iter() {
                         module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
-                                    user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(&TgCommand::TradingBot, user_id).await,
-                                ),
-                                &mut None,
-                            )
+                            .handle_callback(TgCallbackContext::new(
+                                bot,
+                                user_id,
+                                chat_id,
+                                None,
+                                &bot.to_callback_data(&TgCommand::TradingBot, user_id).await,
+                            ))
                             .await?;
                     }
                 }
@@ -519,22 +516,19 @@ impl XeonBotModule for HubModule {
                 if text == "/snipe" {
                     for module in bot.xeon().bot_modules().await.iter() {
                         module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
+                            .handle_callback(TgCallbackContext::new(
+                                bot,
+                                user_id,
+                                chat_id,
+                                None,
+                                &bot.to_callback_data(
+                                    &TgCommand::TradingBotSnipe {
+                                        selected_account_id: None,
+                                    },
                                     user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::TradingBotSnipe {
-                                            selected_account_id: None,
-                                        },
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
+                                )
+                                .await,
+                            ))
                             .await?;
                     }
                 }
@@ -542,22 +536,19 @@ impl XeonBotModule for HubModule {
                 if text == "/p" || text == "/pos" || text == "/positions" {
                     for module in bot.xeon().bot_modules().await.iter() {
                         module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
+                            .handle_callback(TgCallbackContext::new(
+                                bot,
+                                user_id,
+                                chat_id,
+                                None,
+                                &bot.to_callback_data(
+                                    &TgCommand::TradingBotPositions {
+                                        selected_account_id: None,
+                                    },
                                     user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::TradingBotPositions {
-                                            selected_account_id: None,
-                                        },
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
+                                )
+                                .await,
+                            ))
                             .await?;
                     }
                 }
@@ -571,22 +562,19 @@ impl XeonBotModule for HubModule {
                         let bot = xeon.bot(&bot_id).unwrap();
                         for module in bot.xeon().bot_modules().await.iter() {
                             if let Err(err) = module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        &bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    &bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::TradingBotBuy {
+                                            selected_account_id: None,
+                                        },
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::TradingBotBuy {
-                                                selected_account_id: None,
-                                            },
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await
                             {
                                 tracing::warn!("Failed to handle /account: {err:?}");
@@ -604,17 +592,14 @@ impl XeonBotModule for HubModule {
                         let bot = xeon.bot(&bot_id).unwrap();
                         for module in bot.xeon().bot_modules().await.iter() {
                             if let Err(err) = module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        &bot,
-                                        user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(&TgCommand::UtilitiesFtInfo, user_id)
-                                            .await,
-                                    ),
-                                    &mut None,
-                                )
+                                .handle_callback(TgCallbackContext::new(
+                                    &bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(&TgCommand::UtilitiesFtInfo, user_id)
+                                        .await,
+                                ))
                                 .await
                             {
                                 tracing::warn!("Failed to handle /token: {err:?}");
@@ -631,22 +616,17 @@ impl XeonBotModule for HubModule {
                         if let Ok(token_id) = token_id.parse::<AccountId>() {
                             for module in bot.xeon().bot_modules().await.iter() {
                                 module
-                                    .handle_callback(
-                                        TgCallbackContext::new(
-                                            bot,
+                                    .handle_callback(TgCallbackContext::new(
+                                        bot,
+                                        user_id,
+                                        chat_id,
+                                        None,
+                                        &bot.to_callback_data(
+                                            &TgCommand::UtilitiesFtInfoSelected(token_id.clone()),
                                             user_id,
-                                            chat_id,
-                                            None,
-                                            &bot.to_callback_data(
-                                                &TgCommand::UtilitiesFtInfoSelected(
-                                                    token_id.clone(),
-                                                ),
-                                                user_id,
-                                            )
-                                            .await,
-                                        ),
-                                        &mut None,
-                                    )
+                                        )
+                                        .await,
+                                    ))
                                     .await?;
                             }
                             return Ok(());
@@ -675,17 +655,14 @@ impl XeonBotModule for HubModule {
                         let bot = xeon.bot(&bot_id).unwrap();
                         for module in bot.xeon().bot_modules().await.iter() {
                             if let Err(err) = module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        &bot,
-                                        user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(&TgCommand::UtilitiesFtInfo, user_id)
-                                            .await,
-                                    ),
-                                    &mut None,
-                                )
+                                .handle_callback(TgCallbackContext::new(
+                                    &bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(&TgCommand::UtilitiesFtInfo, user_id)
+                                        .await,
+                                ))
                                 .await
                             {
                                 tracing::warn!("Failed to handle /holders: {err:?}");
@@ -699,20 +676,17 @@ impl XeonBotModule for HubModule {
                         if let Ok(token_id) = token_id.parse::<AccountId>() {
                             for module in bot.xeon().bot_modules().await.iter() {
                                 module
-                                    .handle_callback(
-                                        TgCallbackContext::new(
-                                            bot,
+                                    .handle_callback(TgCallbackContext::new(
+                                        bot,
+                                        user_id,
+                                        chat_id,
+                                        None,
+                                        &bot.to_callback_data(
+                                            &TgCommand::UtilitiesFt100Holders(token_id.clone()),
                                             user_id,
-                                            chat_id,
-                                            None,
-                                            &bot.to_callback_data(
-                                                &TgCommand::UtilitiesFt100Holders(token_id.clone()),
-                                                user_id,
-                                            )
-                                            .await,
-                                        ),
-                                        &mut None,
-                                    )
+                                        )
+                                        .await,
+                                    ))
                                     .await?;
                             }
                             return Ok(());
@@ -741,20 +715,17 @@ impl XeonBotModule for HubModule {
                         let bot = xeon.bot(&bot_id).unwrap();
                         for module in bot.xeon().bot_modules().await.iter() {
                             if let Err(err) = module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        &bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    &bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::UtilitiesAccountInfo,
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::UtilitiesAccountInfo,
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await
                             {
                                 tracing::warn!("Failed to handle /account: {err:?}");
@@ -770,22 +741,17 @@ impl XeonBotModule for HubModule {
                     if let Ok(account_id) = account_id.parse::<AccountId>() {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::UtilitiesAccountInfoAccount(account_id.clone()),
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::UtilitiesAccountInfoAccount(
-                                                account_id.clone(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     } else {
@@ -807,20 +773,17 @@ impl XeonBotModule for HubModule {
                 if text == "/buybot" {
                     for module in bot.xeon().bot_modules().await.iter() {
                         module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
+                            .handle_callback(TgCallbackContext::new(
+                                bot,
+                                user_id,
+                                chat_id,
+                                None,
+                                &bot.to_callback_data(
+                                    &TgCommand::FtNotificationsSettings(chat_id.into()),
                                     user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::FtNotificationsSettings(chat_id.into()),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
+                                )
+                                .await,
+                            ))
                             .await?;
                     }
                 }
@@ -828,20 +791,17 @@ impl XeonBotModule for HubModule {
                 if text == "/nftbuybot" {
                     for module in bot.xeon().bot_modules().await.iter() {
                         module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
+                            .handle_callback(TgCallbackContext::new(
+                                bot,
+                                user_id,
+                                chat_id,
+                                None,
+                                &bot.to_callback_data(
+                                    &TgCommand::NftNotificationsSettings(chat_id.into()),
                                     user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::NftNotificationsSettings(chat_id.into()),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
+                                )
+                                .await,
+                            ))
                             .await?;
                     }
                 }
@@ -849,22 +809,17 @@ impl XeonBotModule for HubModule {
                 if text == "/pricealerts" {
                     for module in bot.xeon().bot_modules().await.iter() {
                         module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
+                            .handle_callback(TgCallbackContext::new(
+                                bot,
+                                user_id,
+                                chat_id,
+                                None,
+                                &bot.to_callback_data(
+                                    &TgCommand::PriceAlertsNotificationsSettings(chat_id.into()),
                                     user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::PriceAlertsNotificationsSettings(
-                                            chat_id.into(),
-                                        ),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
+                                )
+                                .await,
+                            ))
                             .await?;
                     }
                 }
@@ -872,20 +827,17 @@ impl XeonBotModule for HubModule {
                 if text == "/newtokens" {
                     for module in bot.xeon().bot_modules().await.iter() {
                         module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
+                            .handle_callback(TgCallbackContext::new(
+                                bot,
+                                user_id,
+                                chat_id,
+                                None,
+                                &bot.to_callback_data(
+                                    &TgCommand::NewTokenNotificationsSettings(chat_id.into()),
                                     user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::NewTokenNotificationsSettings(chat_id.into()),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
+                                )
+                                .await,
+                            ))
                             .await?;
                     }
                 }
@@ -893,20 +845,17 @@ impl XeonBotModule for HubModule {
                 if text == "/lp" || text == "/pools" || text == "/liquiditypools" {
                     for module in bot.xeon().bot_modules().await.iter() {
                         module
-                            .handle_callback(
-                                TgCallbackContext::new(
-                                    bot,
+                            .handle_callback(TgCallbackContext::new(
+                                bot,
+                                user_id,
+                                chat_id,
+                                None,
+                                &bot.to_callback_data(
+                                    &TgCommand::NewLPNotificationsSettings(chat_id.into()),
                                     user_id,
-                                    chat_id,
-                                    None,
-                                    &bot.to_callback_data(
-                                        &TgCommand::NewLPNotificationsSettings(chat_id.into()),
-                                        user_id,
-                                    )
-                                    .await,
-                                ),
-                                &mut None,
-                            )
+                                )
+                                .await,
+                            ))
                             .await?;
                     }
                 }
@@ -1065,22 +1014,19 @@ impl XeonBotModule for HubModule {
                     if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::FtNotificationsSettings(
+                                            ChatId(target_chat_id).into(),
+                                        ),
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::FtNotificationsSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     }
@@ -1090,22 +1036,19 @@ impl XeonBotModule for HubModule {
                     if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::NftNotificationsSettings(
+                                            ChatId(target_chat_id).into(),
+                                        ),
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::NftNotificationsSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     }
@@ -1115,22 +1058,19 @@ impl XeonBotModule for HubModule {
                     if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::PriceAlertsNotificationsSettings(
+                                            ChatId(target_chat_id).into(),
+                                        ),
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::PriceAlertsNotificationsSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     }
@@ -1140,22 +1080,19 @@ impl XeonBotModule for HubModule {
                     if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::NewTokenNotificationsSettings(
+                                            ChatId(target_chat_id).into(),
+                                        ),
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::NewTokenNotificationsSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     }
@@ -1165,22 +1102,19 @@ impl XeonBotModule for HubModule {
                     if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::NewLPNotificationsSettings(
+                                            ChatId(target_chat_id).into(),
+                                        ),
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::NewLPNotificationsSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     }
@@ -1190,20 +1124,17 @@ impl XeonBotModule for HubModule {
                     if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::AiModerator(ChatId(target_chat_id)),
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::AiModerator(ChatId(target_chat_id)),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     }
@@ -1213,22 +1144,19 @@ impl XeonBotModule for HubModule {
                     if let Ok(target_chat_id) = target_chat_id.parse::<i64>() {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::PriceCommandsChatSettings(
+                                            ChatId(target_chat_id).into(),
+                                        ),
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::PriceCommandsChatSettings(
-                                                ChatId(target_chat_id).into(),
-                                            ),
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     }
@@ -1238,17 +1166,13 @@ impl XeonBotModule for HubModule {
                     if data == "trade" {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
-                                        user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(&TgCommand::TradingBot, user_id)
-                                            .await,
-                                    ),
-                                    &mut None,
-                                )
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(&TgCommand::TradingBot, user_id).await,
+                                ))
                                 .await?;
                         }
                     }
@@ -1257,23 +1181,20 @@ impl XeonBotModule for HubModule {
                         if let Ok(token_id) = token_id.parse::<AccountId>() {
                             for module in bot.xeon().bot_modules().await.iter() {
                                 module
-                                    .handle_callback(
-                                        TgCallbackContext::new(
-                                            bot,
+                                    .handle_callback(TgCallbackContext::new(
+                                        bot,
+                                        user_id,
+                                        chat_id,
+                                        None,
+                                        &bot.to_callback_data(
+                                            &TgCommand::TradingBotBuyToken {
+                                                token_id: token_id.clone(),
+                                                selected_account_id: None,
+                                            },
                                             user_id,
-                                            chat_id,
-                                            None,
-                                            &bot.to_callback_data(
-                                                &TgCommand::TradingBotBuyToken {
-                                                    token_id: token_id.clone(),
-                                                    selected_account_id: None,
-                                                },
-                                                user_id,
-                                            )
-                                            .await,
-                                        ),
-                                        &mut None,
-                                    )
+                                        )
+                                        .await,
+                                    ))
                                     .await?;
                             }
                         }
@@ -1281,22 +1202,19 @@ impl XeonBotModule for HubModule {
                     if data == "snipe" {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::TradingBotSnipe {
+                                            selected_account_id: None,
+                                        },
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::TradingBotSnipe {
-                                                selected_account_id: None,
-                                            },
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     }
@@ -1305,23 +1223,20 @@ impl XeonBotModule for HubModule {
                         if let Ok(token_id) = token_id.parse::<AccountId>() {
                             for module in bot.xeon().bot_modules().await.iter() {
                                 module
-                                    .handle_callback(
-                                        TgCallbackContext::new(
-                                            bot,
+                                    .handle_callback(TgCallbackContext::new(
+                                        bot,
+                                        user_id,
+                                        chat_id,
+                                        None,
+                                        &bot.to_callback_data(
+                                            &TgCommand::TradingBotSnipeAddByTokenId {
+                                                token_id: token_id.clone(),
+                                                selected_account_id: None,
+                                            },
                                             user_id,
-                                            chat_id,
-                                            None,
-                                            &bot.to_callback_data(
-                                                &TgCommand::TradingBotSnipeAddByTokenId {
-                                                    token_id: token_id.clone(),
-                                                    selected_account_id: None,
-                                                },
-                                                user_id,
-                                            )
-                                            .await,
-                                        ),
-                                        &mut None,
-                                    )
+                                        )
+                                        .await,
+                                    ))
                                     .await?;
                             }
                         }
@@ -1330,23 +1245,20 @@ impl XeonBotModule for HubModule {
                         if let Ok(meme_id) = meme_id.parse::<u64>() {
                             for module in bot.xeon().bot_modules().await.iter() {
                                 module
-                                    .handle_callback(
-                                        TgCallbackContext::new(
-                                            bot,
+                                    .handle_callback(TgCallbackContext::new(
+                                        bot,
+                                        user_id,
+                                        chat_id,
+                                        None,
+                                        &bot.to_callback_data(
+                                            &TgCommand::TradingBotDepositPrelaunchMemeCooking {
+                                                meme_id,
+                                                selected_account_id: None,
+                                            },
                                             user_id,
-                                            chat_id,
-                                            None,
-                                            &bot.to_callback_data(
-                                                &TgCommand::TradingBotDepositPrelaunchMemeCooking {
-                                                    meme_id,
-                                                    selected_account_id: None,
-                                                },
-                                                user_id,
-                                            )
-                                            .await,
-                                        ),
-                                        &mut None,
-                                    )
+                                        )
+                                        .await,
+                                    ))
                                     .await?;
                             }
                         }
@@ -1357,42 +1269,36 @@ impl XeonBotModule for HubModule {
                     if data == "acc" {
                         for module in bot.xeon().bot_modules().await.iter() {
                             module
-                                .handle_callback(
-                                    TgCallbackContext::new(
-                                        bot,
+                                .handle_callback(TgCallbackContext::new(
+                                    bot,
+                                    user_id,
+                                    chat_id,
+                                    None,
+                                    &bot.to_callback_data(
+                                        &TgCommand::UtilitiesAccountInfo,
                                         user_id,
-                                        chat_id,
-                                        None,
-                                        &bot.to_callback_data(
-                                            &TgCommand::UtilitiesAccountInfo,
-                                            user_id,
-                                        )
-                                        .await,
-                                    ),
-                                    &mut None,
-                                )
+                                    )
+                                    .await,
+                                ))
                                 .await?;
                         }
                     } else if let Some(account_id) = data.strip_prefix("acc-") {
                         if let Ok(account_id) = account_id.replace('=', ".").parse::<AccountId>() {
                             for module in bot.xeon().bot_modules().await.iter() {
                                 module
-                                    .handle_callback(
-                                        TgCallbackContext::new(
-                                            bot,
+                                    .handle_callback(TgCallbackContext::new(
+                                        bot,
+                                        user_id,
+                                        chat_id,
+                                        None,
+                                        &bot.to_callback_data(
+                                            &TgCommand::UtilitiesAccountInfoAccount(
+                                                account_id.clone(),
+                                            ),
                                             user_id,
-                                            chat_id,
-                                            None,
-                                            &bot.to_callback_data(
-                                                &TgCommand::UtilitiesAccountInfoAccount(
-                                                    account_id.clone(),
-                                                ),
-                                                user_id,
-                                            )
-                                            .await,
-                                        ),
-                                        &mut None,
-                                    )
+                                        )
+                                        .await,
+                                    ))
                                     .await?;
                             }
                         }
@@ -1400,22 +1306,17 @@ impl XeonBotModule for HubModule {
                         if let Ok(account_id) = account_id.replace('=', ".").parse::<AccountId>() {
                             for module in bot.xeon().bot_modules().await.iter() {
                                 module
-                                    .handle_callback(
-                                        TgCallbackContext::new(
-                                            bot,
+                                    .handle_callback(TgCallbackContext::new(
+                                        bot,
+                                        user_id,
+                                        chat_id,
+                                        None,
+                                        &bot.to_callback_data(
+                                            &TgCommand::UtilitiesFtInfoSelected(account_id.clone()),
                                             user_id,
-                                            chat_id,
-                                            None,
-                                            &bot.to_callback_data(
-                                                &TgCommand::UtilitiesFtInfoSelected(
-                                                    account_id.clone(),
-                                                ),
-                                                user_id,
-                                            )
-                                            .await,
-                                        ),
-                                        &mut None,
-                                    )
+                                        )
+                                        .await,
+                                    ))
                                     .await?;
                             }
                         }
@@ -1556,20 +1457,17 @@ impl XeonBotModule for HubModule {
                     let reply_markup = ReplyMarkup::kb_remove();
                     bot.send_text_message(chat_id.into(), text_message, reply_markup)
                         .await?;
-                    self.handle_callback(
-                        TgCallbackContext::new(
-                            bot,
+                    self.handle_callback(TgCallbackContext::new(
+                        bot,
+                        user_id,
+                        chat_id,
+                        None,
+                        &bot.to_callback_data(
+                            &TgCommand::ChatPermissionsManageWhitelist(target_chat_id, 0),
                             user_id,
-                            chat_id,
-                            None,
-                            &bot.to_callback_data(
-                                &TgCommand::ChatPermissionsManageWhitelist(target_chat_id, 0),
-                                user_id,
-                            )
-                            .await,
-                        ),
-                        &mut None,
-                    )
+                        )
+                        .await,
+                    ))
                     .await?;
                 }
             }
@@ -1582,7 +1480,6 @@ impl XeonBotModule for HubModule {
     async fn handle_callback<'a>(
         &'a self,
         mut context: TgCallbackContext<'a>,
-        _query: &mut Option<MustAnswerCallbackQuery>,
     ) -> Result<(), anyhow::Error> {
         if context.bot().bot_type() != BotType::Main {
             return Ok(());
@@ -1810,18 +1707,15 @@ impl XeonBotModule for HubModule {
                     .bot()
                     .set_chat_permission_level(target_chat_id.chat_id(), permission_level)
                     .await?;
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::EditChatPermissions(target_chat_id))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::EditChatPermissions(target_chat_id))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::ChatPermissionsManageWhitelist(target_chat_id, page) => {
@@ -2053,21 +1947,18 @@ impl XeonBotModule for HubModule {
                         )
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::ChatPermissionsManageWhitelist(
-                                target_chat_id,
-                                0,
-                            ))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::ChatPermissionsManageWhitelist(
+                            target_chat_id,
+                            0,
+                        ))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::ReferralDashboard => {
@@ -2213,18 +2104,15 @@ Your withdrawable balance: {}, connected account: {}
             TgCommand::DisconnectNearAccount => {
                 match self.disconnect_near_account(context.user_id()).await {
                     Ok(()) => {
-                        self.handle_callback(
-                            TgCallbackContext::new(
-                                context.bot(),
-                                context.user_id(),
-                                context.chat_id(),
-                                context.message_id(),
-                                &context
-                                    .to_callback_data(&TgCommand::ReferralDashboard)
-                                    .await,
-                            ),
-                            &mut None,
-                        )
+                        self.handle_callback(TgCallbackContext::new(
+                            context.bot(),
+                            context.user_id(),
+                            context.chat_id(),
+                            context.message_id(),
+                            &context
+                                .to_callback_data(&TgCommand::ReferralDashboard)
+                                .await,
+                        ))
                         .await?;
                     }
                     Err(err) => {
@@ -2317,18 +2205,15 @@ Your withdrawable balance: {}, connected account: {}
                         .insert_or_update(context.user_id(), enabled)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::ReferralDashboard)
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::ReferralDashboard)
+                        .await,
+                ))
                 .await?;
             }
             _ => {}

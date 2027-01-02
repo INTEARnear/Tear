@@ -39,7 +39,7 @@ use tearbot_common::{
 };
 use tearbot_common::{
     teloxide::payloads::BanChatMemberSetters,
-    tgbot::{BotData, MustAnswerCallbackQuery, TgCallbackContext},
+    tgbot::{BotData, TgCallbackContext},
     utils::chat::{get_chat_cached_5m, mention_sender},
 };
 use tearbot_common::{teloxide::types::True, utils::chat::get_chat_title_cached_5m};
@@ -332,7 +332,6 @@ impl XeonBotModule for AiModeratorModule {
     async fn handle_callback<'a>(
         &'a self,
         mut ctx: TgCallbackContext<'a>,
-        _query: &mut Option<MustAnswerCallbackQuery>,
     ) -> Result<(), anyhow::Error> {
         if ctx.bot().bot_type() != BotType::Main {
             return Ok(());

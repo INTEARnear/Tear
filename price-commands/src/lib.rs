@@ -31,7 +31,7 @@ use tearbot_common::{
 
 use tearbot_common::{
     bot_commands::{MessageCommand, TgCommand},
-    tgbot::{BotData, BotType, MustAnswerCallbackQuery, TgCallbackContext},
+    tgbot::{BotData, BotType, TgCallbackContext},
     xeon::{TokenScore, XeonBotModule, XeonState},
 };
 
@@ -84,17 +84,14 @@ impl XeonBotModule for PriceCommandsModule {
 
         if text == "/price" {
             if chat_id.is_user() {
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        bot,
-                        user_id,
-                        chat_id,
-                        None,
-                        &bot.to_callback_data(&TgCommand::PriceCommandsDMPriceCommand, user_id)
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    bot,
+                    user_id,
+                    chat_id,
+                    None,
+                    &bot.to_callback_data(&TgCommand::PriceCommandsDMPriceCommand, user_id)
+                        .await,
+                ))
                 .await?;
                 return Ok(());
             }
@@ -133,23 +130,20 @@ impl XeonBotModule for PriceCommandsModule {
         };
         if let Some(quote) = chart_quote {
             if chat_id.is_user() {
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        bot,
+                self.handle_callback(TgCallbackContext::new(
+                    bot,
+                    user_id,
+                    chat_id,
+                    None,
+                    &bot.to_callback_data(
+                        &match quote {
+                            QuoteCurrency::Usd => TgCommand::PriceCommandsDMChartCommand,
+                            QuoteCurrency::Near => TgCommand::PriceCommandsDMChartNearCommand,
+                        },
                         user_id,
-                        chat_id,
-                        None,
-                        &bot.to_callback_data(
-                            &match quote {
-                                QuoteCurrency::Usd => TgCommand::PriceCommandsDMChartCommand,
-                                QuoteCurrency::Near => TgCommand::PriceCommandsDMChartNearCommand,
-                            },
-                            user_id,
-                        )
-                        .await,
-                    ),
-                    &mut None,
-                )
+                    )
+                    .await,
+                ))
                 .await?;
             }
             let chat_config = if let Some(bot_config) = self.bot_configs.get(&bot.id()) {
@@ -457,7 +451,6 @@ impl XeonBotModule for PriceCommandsModule {
     async fn handle_callback<'a>(
         &'a self,
         mut context: TgCallbackContext<'a>,
-        _query: &mut Option<MustAnswerCallbackQuery>,
     ) -> Result<(), anyhow::Error> {
         if context.bot().bot_type() != BotType::Main {
             return Ok(());
@@ -631,18 +624,15 @@ impl XeonBotModule for PriceCommandsModule {
                         .insert_or_update(target_chat_id.chat_id(), subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::PriceCommandsEnableTokenCommand(target_chat_id) => {
@@ -668,18 +658,15 @@ impl XeonBotModule for PriceCommandsModule {
                         .insert_or_update(target_chat_id.chat_id(), subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::PriceCommandsDisableTokenCommand(target_chat_id) => {
@@ -708,18 +695,15 @@ impl XeonBotModule for PriceCommandsModule {
                         .insert_or_update(target_chat_id.chat_id(), subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::PriceCommandsEnableChartCommand(target_chat_id) => {
@@ -745,18 +729,15 @@ impl XeonBotModule for PriceCommandsModule {
                         .insert_or_update(target_chat_id.chat_id(), subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::PriceCommandsDisableChartCommand(target_chat_id) => {
@@ -785,18 +766,15 @@ impl XeonBotModule for PriceCommandsModule {
                         .insert_or_update(target_chat_id.chat_id(), subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::PriceCommandsEnableCaCommand(target_chat_id) => {
@@ -822,18 +800,15 @@ impl XeonBotModule for PriceCommandsModule {
                         .insert_or_update(target_chat_id.chat_id(), subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::PriceCommandsDisableCaCommand(target_chat_id) => {
@@ -862,18 +837,15 @@ impl XeonBotModule for PriceCommandsModule {
                         .insert_or_update(target_chat_id.chat_id(), subscriber)
                         .await?;
                 }
-                self.handle_callback(
-                    TgCallbackContext::new(
-                        context.bot(),
-                        context.user_id(),
-                        context.chat_id(),
-                        context.message_id(),
-                        &context
-                            .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
-                            .await,
-                    ),
-                    &mut None,
-                )
+                self.handle_callback(TgCallbackContext::new(
+                    context.bot(),
+                    context.user_id(),
+                    context.chat_id(),
+                    context.message_id(),
+                    &context
+                        .to_callback_data(&TgCommand::PriceCommandsChatSettings(target_chat_id))
+                        .await,
+                ))
                 .await?;
             }
             TgCommand::PriceCommandsDMPriceCommand => {

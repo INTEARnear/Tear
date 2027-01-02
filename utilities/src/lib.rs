@@ -15,7 +15,7 @@ use tearbot_common::utils::tokens::format_usd_amount;
 use tearbot_common::{
     bot_commands::{MessageCommand, TgCommand},
     near_primitives::types::{AccountId, BlockHeight},
-    tgbot::{MustAnswerCallbackQuery, TgCallbackContext},
+    tgbot::TgCallbackContext,
     utils::{
         apis::search_token,
         cosmetics::CosmeticsPlace,
@@ -69,36 +69,30 @@ impl XeonBotModule for UtilitiesModule {
             MessageCommand::None => {
                 if let Ok(account_id) = text.parse::<AccountId>() {
                     if get_ft_metadata(&account_id).await.is_ok() {
-                        self.handle_callback(
-                            TgCallbackContext::new(
-                                bot,
+                        self.handle_callback(TgCallbackContext::new(
+                            bot,
+                            user_id,
+                            chat_id,
+                            None,
+                            &bot.to_callback_data(
+                                &TgCommand::UtilitiesFtInfoSelected(account_id.clone()),
                                 user_id,
-                                chat_id,
-                                None,
-                                &bot.to_callback_data(
-                                    &TgCommand::UtilitiesFtInfoSelected(account_id.clone()),
-                                    user_id,
-                                )
-                                .await,
-                            ),
-                            &mut None,
-                        )
+                            )
+                            .await,
+                        ))
                         .await?;
                     } else if account_exists(&account_id).await {
-                        self.handle_callback(
-                            TgCallbackContext::new(
-                                bot,
+                        self.handle_callback(TgCallbackContext::new(
+                            bot,
+                            user_id,
+                            chat_id,
+                            None,
+                            &bot.to_callback_data(
+                                &TgCommand::UtilitiesAccountInfoAccount(account_id.clone()),
                                 user_id,
-                                chat_id,
-                                None,
-                                &bot.to_callback_data(
-                                    &TgCommand::UtilitiesAccountInfoAccount(account_id.clone()),
-                                    user_id,
-                                )
-                                .await,
-                            ),
-                            &mut None,
-                        )
+                            )
+                            .await,
+                        ))
                         .await?;
                     }
                 }
@@ -107,20 +101,17 @@ impl XeonBotModule for UtilitiesModule {
                 let search = if text == WRAP_NEAR { "near" } else { text };
                 if search == "near" {
                     let token_id = WRAP_NEAR.parse::<AccountId>().unwrap();
-                    self.handle_callback(
-                        TgCallbackContext::new(
-                            bot,
+                    self.handle_callback(TgCallbackContext::new(
+                        bot,
+                        user_id,
+                        chat_id,
+                        None,
+                        &bot.to_callback_data(
+                            &TgCommand::UtilitiesFtInfoSelected(token_id),
                             user_id,
-                            chat_id,
-                            None,
-                            &bot.to_callback_data(
-                                &TgCommand::UtilitiesFtInfoSelected(token_id),
-                                user_id,
-                            )
-                            .await,
-                        ),
-                        &mut None,
-                    )
+                        )
+                        .await,
+                    ))
                     .await?;
                     return Ok(());
                 }
@@ -178,20 +169,17 @@ impl XeonBotModule for UtilitiesModule {
             MessageCommand::UtilitiesAccountInfo => {
                 if let Ok(account_id) = text.parse() {
                     bot.remove_message_command(&user_id).await?;
-                    self.handle_callback(
-                        TgCallbackContext::new(
-                            bot,
+                    self.handle_callback(TgCallbackContext::new(
+                        bot,
+                        user_id,
+                        chat_id,
+                        None,
+                        &bot.to_callback_data(
+                            &TgCommand::UtilitiesAccountInfoAccount(account_id),
                             user_id,
-                            chat_id,
-                            None,
-                            &bot.to_callback_data(
-                                &TgCommand::UtilitiesAccountInfoAccount(account_id),
-                                user_id,
-                            )
-                            .await,
-                        ),
-                        &mut None,
-                    )
+                        )
+                        .await,
+                    ))
                     .await?;
                 } else {
                     let message = "Invalid account ID\\. Example: `slimedragon\\.near`".to_string();
@@ -213,7 +201,6 @@ impl XeonBotModule for UtilitiesModule {
     async fn handle_callback<'a>(
         &'a self,
         mut context: TgCallbackContext<'a>,
-        _query: &mut Option<MustAnswerCallbackQuery>,
     ) -> Result<(), anyhow::Error> {
         if context.bot().bot_type() != BotType::Main {
             return Ok(());
